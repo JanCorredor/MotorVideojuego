@@ -12,6 +12,16 @@
 #include <unordered_map>
 #include <unordered_set>
 
+// Coste del último picking con el ratón (se muestra en el editor)
+struct PickStats
+{
+	int candidates = 0;      // objetos cuya AABB atraviesa el rayo
+	int meshesTested = 0;    // objetos a los que se les han probado los triángulos
+	int trianglesTested = 0;
+	int nodesVisited = 0;    // nodos del Octree
+	double milliseconds = 0.0;
+};
+
 class Scene : public Module
 {
 public:
@@ -28,6 +38,8 @@ public:
 	// Creación de GameObjects con soporte para padre opcional (nullptr = cuelga de sceneRoot)
 	GameObject* CreateEmptyGameObject(GameObject* parent = nullptr);
 	GameObject* CreatePrimitive(PrimitiveType type, GameObject* parent = nullptr);
+	// Cámara de juego en el primer display libre; si la escena no tiene Main Camera, pasa a serlo
+	GameObject* CreateCamera(GameObject* parent = nullptr);
 	// Crea un GameObject por nodo de un modelo importado (ResourceModel)
 	GameObject* InstantiateModel(UID modelUID, GameObject* parent = nullptr);
 	// El ResourceManager avisa de que estos recursos se han borrado: los componentes los sueltan
@@ -42,8 +54,13 @@ public:
 
 	GameObject* GetRoot() { return &sceneRoot; }
 	const GameObject* GetRoot() const { return &sceneRoot; }
-	GameObject* GetMainCameraObject() const { return mainCameraPtr; }
+	// Cámara del editor (fuera de la jerarquía) y cámara de juego ("Main Camera" en el .scene)
+	GameObject* GetEditorCameraObject() const { return editorCameraObj.get(); }
 	GameObject* GetGameCameraObject() const { return gameCameraPtr; }
+	void SetGameCamera(GameObject* cameraObject); // solo un objeto de la escena con cámara (o nullptr)
+	std::vector<GameObject*> GetCameras() const;  // las de juego, en el orden de la Hierarchy
+	// La que se ve en un display de la vista Game: la Main Camera si apunta a él; si no, la primera que lo haga
+	GameObject* GetCameraForDisplay(int display) const;
 
 	// Selección múltiple. El activo (el último seleccionado) es el que usan Inspector, cámara y drag & drop.
 	// El root y objetos que no pertenezcan a la escena se rechazan.
@@ -82,10 +99,24 @@ public:
 	void MarkSpacePartitioningDirty() { spacePartitioningDirty = true; }
 	void RebuildSpacePartitioning();
 	const Octree& GetOctree() const { return octree; }
+	// Sin Octree, los Static se prueban uno a uno como los demás (para comparar)
+	bool IsUsingOctree() const { return useOctree; }
+	void SetUseOctree(bool enabled) { useOctree = enabled; }
 
 	int GetTreeMaxObjects() const { return treeMaxObjectsPerNode; }
 	int GetTreeMaxDepth() const { return treeMaxDepth; }
 	void SetTreeParameters(int maxObjectsPerNode, int maxDepth);
+
+	// Consultas del render y del picking (SceneQueries.cpp). Solo objetos activos con malla.
+	void CollectRenderables(std::vector<GameObject*>& outObjects) const;
+	// Los que no quedan fuera del frustum; los Static, con el Octree si está al día
+	void CollectVisible(const Frustum& frustum, std::vector<GameObject*>& outObjects, CullingStats* stats = nullptr) const;
+	// El más cercano cuyos triángulos atraviesa el rayo hasta maxDistance (nullptr si ninguno). Guarda el rayo y el coste
+	GameObject* PickObject(const Ray& ray, float maxDistance, float* outDistance = nullptr);
+	const PickStats& GetLastPickStats() const { return lastPickStats; }
+	bool HasLastPickRay() const { return hasLastPickRay; }
+	const Ray& GetLastPickRay() const { return lastPickRay; }
+	float GetLastPickRayLength() const { return lastPickRayLength; }
 
 	// Serialización de Escena: Save(file) y Load(file) en formato JSON + Custom File Format (.mesh)
 	bool Save(const std::string& filePath) const;
@@ -137,11 +168,17 @@ private:
 
 	Octree octree;
 	bool spacePartitioningDirty = true;
+	bool useOctree = true;
 	int treeMaxObjectsPerNode = 1;
 	int treeMaxDepth = 5;
+	mutable std::vector<GameObject*> treeVisible; // resultado del árbol en CollectVisible (se reutiliza entre frames)
+
+	PickStats lastPickStats;
+	Ray lastPickRay;
+	float lastPickRayLength = 0.0f;
+	bool hasLastPickRay = false;
 
 	std::unique_ptr<GameObject> editorCameraObj;
-	GameObject* mainCameraPtr = nullptr;
 	GameObject* gameCameraPtr = nullptr;
 	GameObject* selected = nullptr;                          // objeto activo de la selección
 	std::vector<GameObject*> selection;                      // en el orden en que se seleccionaron

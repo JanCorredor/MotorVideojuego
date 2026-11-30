@@ -18,6 +18,16 @@ struct OctreeQueryStats
 	int objectsTested = 0; // objetos cuya AABB se ha comprobado una a una
 };
 
+// Resultado de una consulta de visibilidad de la escena (se muestra en el editor)
+struct CullingStats
+{
+	int totalMeshObjects = 0;
+	int visibleObjects = 0;
+	int culledObjects = 0;
+	int treeNodesVisited = 0;
+	int treeObjectsTested = 0; // objetos Static del árbol probados uno a uno (el resto se resolvió por nodo)
+};
+
 // ============================================================================
 // OCTREE (partición espacial 3D de los objetos Static)
 // Cada objeto se guarda una sola vez, en el nodo más pequeño que contiene su AABB entera.

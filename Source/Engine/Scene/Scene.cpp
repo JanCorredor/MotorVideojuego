@@ -56,8 +56,6 @@ bool Scene::Start()
 
 	auto camComp = std::make_unique<CameraComponent>(editorCameraObj.get());
 	editorCameraObj->AddComponent(std::move(camComp));
-
-	mainCameraPtr = editorCameraObj.get();
 	LOG("[Scene] Instanciada 'EditorCamera' interna en posición (0.0, 1.0, 5.0)");
 
 	// Instance Game Camera (Main Camera para la ventana Game)
@@ -143,7 +141,6 @@ bool Scene::CleanUp()
 	octree.Clear();
 	isLoadingOrInitializing = true;
 	ClearScene();
-	mainCameraPtr = nullptr;
 	editorCameraObj.reset();
 	return true;
 }
@@ -360,10 +357,9 @@ void Scene::DestroyGameObject(GameObject* target)
 		RemoveFromSelection(obj);
 	}
 
-	// Si la cámara principal estuviera en el subárbol, desvincularla para no dejar puntero colgante
+	// Si la cámara de juego estuviera en el subárbol, desvincularla para no dejar puntero colgante
 	for (GameObject* obj : toDestroy)
 	{
-		if (mainCameraPtr == obj) mainCameraPtr = nullptr;
 		if (gameCameraPtr == obj) gameCameraPtr = nullptr;
 	}
 
@@ -590,4 +586,42 @@ void Scene::NewScene()
 	UpdateWindowTitle();
 
 	LOG("[Scene] Nueva escena creada ('Untitled', 1 entidad: 'Main Camera').");
+}
+
+GameObject* Scene::CreateCamera(GameObject* parent)
+{
+	auto newObj = std::make_unique<GameObject>(MakeUniqueName("Camera"));
+	newObj->AddComponent(std::make_unique<TransformComponent>(newObj.get()));
+	auto camera = std::make_unique<CameraComponent>(newObj.get());
+
+	// Cada cámara nueva va al primer display libre, para poder verla en la vista Game eligiendo ese display
+	bool used[CameraComponent::MAX_DISPLAYS] = {};
+	for (const GameObject* other : GetCameras())
+	{
+		used[other->GetComponent<CameraComponent>()->targetDisplay] = true;
+	}
+	for (int display = 0; display < CameraComponent::MAX_DISPLAYS; ++display)
+	{
+		if (!used[display])
+		{
+			camera->targetDisplay = display;
+			break;
+		}
+	}
+	newObj->AddComponent(std::move(camera));
+
+	GameObject* registered = Register(std::move(newObj), parent);
+	if (gameCameraPtr == nullptr) SetGameCamera(registered); // la primera de la escena es la Main Camera
+	LOG("[Scene] Cámara '%s' creada (Display %d)", registered->GetName().c_str(),
+		registered->GetComponent<CameraComponent>()->targetDisplay + 1);
+	return registered;
+}
+
+void Scene::SetGameCamera(GameObject* cameraObject)
+{
+	if (cameraObject == nullptr || (OwnsObject(cameraObject) && cameraObject->GetComponent<CameraComponent>() != nullptr))
+	{
+		gameCameraPtr = cameraObject;
+		MarkSceneDirty();
+	}
 }

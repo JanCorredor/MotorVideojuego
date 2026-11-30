@@ -2,21 +2,20 @@
 
 #include "../Module.h"
 #include "RenderSettings.h"
+#include "../Scene/Octree.h"
 
 #include "SDL3/SDL.h"
 #include <glm/glm.hpp>
+#include <array>
 #include <vector>
 
 class GameObject;
-class Scene;
 
-struct CullingStats
+// Coste del culling del último frame en cada vista (se muestra en el editor)
+struct RenderStats
 {
-	int totalMeshObjects = 0;
-	int visibleObjects = 0;
-	int culledObjects = 0;
-	int treeNodesVisited = 0;
-	int treeObjectsTested = 0; // objetos Static del árbol probados uno a uno (el resto se resolvió por nodo)
+	CullingStats scene;
+	CullingStats game;
 };
 
 class Render : public Module
@@ -70,22 +69,30 @@ public:
 	int GetGameViewportHeight() const { return gameViewportHeight; }
 	void SetGameViewportVisible(bool visible) { gameViewportVisible = visible; }
 	bool IsGameViewportVisible() const { return gameViewportVisible; }
+	// Display que muestra la vista Game (0 = Display 1): se dibuja la cámara que apunta a él
+	void SetGameDisplay(int display) { gameDisplay = display; }
+	int GetGameDisplay() const { return gameDisplay; }
 
 	//Z Buffer
 	unsigned int GetDepthTexture() const { return linearDepthTexture; }
 
-	const CullingStats& GetCullingStats() const { return lastCullingStats; }
+	const RenderStats& GetStats() const { return stats; }
 
 private:
 	struct RenderItem
 	{
 		GameObject* go = nullptr;
 		glm::mat4 modelMatrix = glm::mat4(1.0f);
-		float distanceToCamera = 0.0f;
+		float distanceSq = 0.0f; // a la cámara; solo para ordenar los transparentes
 	};
 
+	// Listas de dibujo reutilizadas entre frames (sin reservas por frame)
+	std::vector<GameObject*> visibleObjects;
+	std::vector<RenderItem> opaqueItems;
+	std::vector<RenderItem> transparentItems;
+
 	RenderSettings settings;
-	CullingStats lastCullingStats;
+	RenderStats stats;
 	SDL_Color background;
 	bool viewportVisible = true;
 
@@ -110,6 +117,7 @@ private:
 
 	// Framebuffer de la vista Game
 	bool gameViewportVisible = true;
+	int gameDisplay = 0;
 	unsigned int gameFramebuffer = 0;
 	unsigned int gameTextureColorbuffer = 0;
 	unsigned int gameDepthTextureBuffer = 0;
@@ -151,10 +159,13 @@ private:
 		int outlineWidth = -1;
 	} scu;
 
-	// Rejilla de referencia (Grid) y Ejes centrales (Axis) en buffers estáticos persistentes
-	unsigned int gridVAO = 0;
-	unsigned int gridVBO = 0;
-	int gridVertexCount = 0;
+	// Rejilla infinita por shader (sobre el cuadrado de depthDebugVAO) y ejes centrales en un buffer estático
+	unsigned int gridProgram = 0;
+	struct GridUniforms
+	{
+		int invViewProjection = -1, viewProjection = -1, planeAxis = -1;
+		int fadeOrigin = -1, fadeDistance = -1, lodHeight = -1;
+	} gu;
 
 	unsigned int axisVAO = 0;
 	unsigned int axisVBO = 0;
@@ -163,6 +174,28 @@ private:
 	void CreateGridAndAxisBuffers();
 	void DestroyGridAndAxisBuffers();
 	void DrawGridAndAxis(const glm::mat4& view, const glm::mat4& projection);
+	void DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection);
+
+	// Gizmos de la vista Scene: líneas con color por vértice en un solo buffer y una sola llamada de dibujo
+	struct GizmoVertex
+	{
+		glm::vec3 position;
+		glm::vec3 color;
+	};
+	unsigned int gizmoProgram = 0;
+	int gizmoViewProjection = -1;
+	unsigned int gizmoVAO = 0;
+	unsigned int gizmoVBO = 0;
+	size_t gizmoVBOCapacityBytes = 0;
+	std::vector<GizmoVertex> gizmoLines;   // reutilizados entre frames
+	std::vector<AABB> gizmoBoxes;
+	std::vector<GameObject*> gizmoObjects;
+
+	void AddGizmoLine(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color);
+	void AddGizmoBox(const std::array<glm::vec3, 8>& corners, const glm::vec3& color);
+	void DrawSceneGizmos(const glm::mat4& viewProjection);
+	void FlushGizmoLines(const glm::mat4& viewProjection);
+	float GetGameAspectRatio() const; // el de la vista Game (o el de Scene si aún no tiene tamaño)
 
 	// Dibujo de depuración (normales + contorno de selección): un único VAO/VBO persistente
 	unsigned int debugVAO = 0;
@@ -175,12 +208,15 @@ private:
 	void RenderGame();
 	void BindDefaultFramebuffer();
 
-	void CollectVisibleRenderItems(Scene* scene, const glm::mat4& cullViewProj, const glm::vec3& cameraPos,
-		std::vector<RenderItem>& opaqueItems, std::vector<RenderItem>& transparentItems, CullingStats* outStats);
+	// Rellena visibleObjects (con o sin frustum culling) y devuelve el coste de la consulta
+	CullingStats CollectVisibleObjects(const glm::mat4& cullViewProj, bool frustumCulling);
+	// Opacos primero y después los transparentes, de lejos a cerca
+	void DrawObjects(const std::vector<GameObject*>& objects, const glm::vec3& cameraPosition);
 
 	void DrawSingleGameObject(GameObject* go, const glm::mat4& parentMatrix);
 	void DrawDebug(const glm::mat4& view, const glm::mat4& projection);
-	void DrawSpacePartitioningDebug(const glm::mat4& view, const glm::mat4& projection);
+	void DrawShadedWireframe(const std::vector<GameObject*>& objects, const glm::mat4& view, const glm::mat4& projection);
 	void CollectNormals(GameObject* go, const glm::mat4& parentMatrix);
 	void AppendNormals(GameObject* go, const glm::mat4& worldMatrix);
-	void DrawSelectionOutline(const std::vector<GameObject*>& roots, const glm::mat4& view, const glm::mat4& projection);};
+	void DrawSelectionOutline(const std::vector<GameObject*>& roots, const GameObject* active, const glm::mat4& view, const glm::mat4& projection);
+};

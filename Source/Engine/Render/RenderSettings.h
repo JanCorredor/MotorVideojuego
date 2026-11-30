@@ -11,11 +11,12 @@ enum class NormalsMode
 	Both
 };
 
-// Estructura de partición espacial activa para Frustum Culling y Mouse Picking (Raycast)
-enum class SpacePartitionMode
+// Modo de dibujo de la vista Scene (la vista Game siempre es sólida)
+enum class ShadingMode
 {
-	None = 0,
-	Octree
+	Shaded = 0,
+	Wireframe,
+	ShadedWireframe // aristas encima del sombreado
 };
 
 // Única fuente de verdad de las opciones de render. El Editor las edita a través de
@@ -25,7 +26,7 @@ struct RenderSettings
 	bool depthTest = true;
 	bool cullFace = true;
 	bool lighting = true;
-	bool wireframe = false;
+	ShadingMode shading = ShadingMode::Shaded;
 	bool vsync = true;
 
 	bool showDepthBuffer = false;
@@ -39,11 +40,14 @@ struct RenderSettings
 	bool showGrid = true;
 	bool showAxis = true;
 
-	// Space Partitioning (Octree), AABB & Frustum Culling
-	bool frustumCulling = true;
-	bool cullFromGameCameraInScene = false;
-	SpacePartitionMode partitionMode = SpacePartitionMode::Octree;
-	bool drawAABB = false;
+	// Frustum Culling de la vista Scene (el de Game lo decide cada cámara; el Octree se activa en Scene)
+	bool editorFrustumCulling = true;
+	bool cullingPreview = false; // la vista Scene descarta lo mismo que la Main Camera
+
+	// Gizmos de depuración de la vista Scene
+	bool drawAABB = false;         // AABB de las mallas: verde si la ve la Main Camera, rojo si no
+	bool drawSelectedAABB = false; // caja de la selección con sus hijos (amarillo)
 	bool drawOctree = false;
-	bool drawFrustum = false;
+	bool drawFrustum = false;      // frustum de la Main Camera (ámbar) y de las cámaras seleccionadas
+	bool drawPickRay = false;      // último rayo del picking (magenta)
 };
