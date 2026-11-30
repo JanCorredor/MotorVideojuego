@@ -12,18 +12,11 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cctype>
 
 namespace
 {
 	constexpr const char* IMPORT_CACHE_PATH = "Library/ImportCache.json";
 	constexpr int META_VERSION = 1;
-
-	bool LessCaseInsensitive(const std::string& a, const std::string& b)
-	{
-		return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
-			[](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
-	}
 }
 
 UID ResourceManager::GetBuiltInMeshUID(PrimitiveType type)
@@ -895,11 +888,6 @@ void ResourceManager::SaveImportCache() const
 // =====================================================================================
 // CONSULTAS DE ASSETS Y OPCIONES DE IMPORTACION
 // =====================================================================================
-bool ResourceManager::IsAssetImported(const std::string& assetPath) const
-{
-	return assets.find(FileSystem::Normalize(assetPath)) != assets.end();
-}
-
 UID ResourceManager::GetAssetUID(const std::string& assetPath) const
 {
 	const auto it = assets.find(FileSystem::Normalize(assetPath));
@@ -1007,7 +995,7 @@ std::vector<const Resource*> ResourceManager::GetResourcesOfType(ResourceType ty
 	std::sort(result.begin(), result.end(), [](const Resource* a, const Resource* b)
 		{
 			if (a->IsBuiltIn() != b->IsBuiltIn()) return a->IsBuiltIn();
-			if (a->GetName() != b->GetName()) return LessCaseInsensitive(a->GetName(), b->GetName());
+			if (a->GetName() != b->GetName()) return FileSystem::LessCaseInsensitive(a->GetName(), b->GetName());
 			return a->GetUID() < b->GetUID();
 		});
 	return result;

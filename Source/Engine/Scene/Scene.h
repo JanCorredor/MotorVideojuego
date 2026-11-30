@@ -3,8 +3,6 @@
 #include "../Module.h"
 #include "GameObjects/GameObject.h"
 #include "../Render/Primitives/GeometryGenerator.h"
-#include "../Geometry/AABB.h"
-#include "../Geometry/Frustum.h"
 #include "Octree.h"
 #include "../ResourceManagement/Resource.h"
 #include <vector>
@@ -28,10 +26,8 @@ public:
 	bool CleanUp() override;
 
 	// Creación de GameObjects con soporte para padre opcional (nullptr = cuelga de sceneRoot)
-	GameObject* CreateNewGameObject(std::vector<std::unique_ptr<Component>> objComponents, const std::string& name = "GameObject", GameObject* parent = nullptr);
 	GameObject* CreateEmptyGameObject(GameObject* parent = nullptr);
 	GameObject* CreatePrimitive(PrimitiveType type, GameObject* parent = nullptr);
-	GameObject* ImportModel(const std::string& filePath, GameObject* parent = nullptr);
 	// Crea un GameObject por nodo de un modelo importado (ResourceModel)
 	GameObject* InstantiateModel(UID modelUID, GameObject* parent = nullptr);
 	// El ResourceManager avisa de que estos recursos se han borrado: los componentes los sueltan
@@ -104,13 +100,11 @@ public:
 	bool HasPendingSceneChange() const { return pendingSceneChange != PendingSceneChange::None || pendingPlayRestore; }
 
 	const std::string& GetCurrentScenePath() const { return currentScenePath; }
-	void SetCurrentScenePath(const std::string& path);
 	bool HasSavedScenePath() const { return !currentScenePath.empty(); }
 	std::string GetSceneDisplayName() const;
 
 	bool IsSceneDirty() const { return sceneDirty; }
 	void MarkSceneDirty();
-	void ClearSceneDirty();
 	void UpdateWindowTitle() const;
 
 	// Copia en memoria de la escena al pulsar Play; Stop la restaura al principio del siguiente frame

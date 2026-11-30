@@ -37,12 +37,6 @@ namespace
 		return fs::is_directory(path, ec);
 	}
 
-	bool LessCaseInsensitive(const std::string& a, const std::string& b)
-	{
-		return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
-			[](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
-	}
-
 	bool IsSpecialPath(const std::string& path)
 	{
 		return path.rfind("Primitive:", 0) == 0 || path.find("(procedural)") != std::string::npos;
@@ -499,6 +493,12 @@ namespace FileSystem
 		std::transform(text.begin(), text.end(), text.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		return text;
+	}
+
+	bool LessCaseInsensitive(const std::string& a, const std::string& b)
+	{
+		return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+			[](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
 	}
 
 	bool IsInsideFolder(const std::string& path, const std::string& folder)

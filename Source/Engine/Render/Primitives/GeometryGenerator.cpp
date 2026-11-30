@@ -116,24 +116,24 @@ std::unique_ptr<Primitive> GeometryGenerator::CreateSphere(float radius, unsigne
     float const S = 1.0f / (float)(sectors);
 
     for (unsigned int r = 0; r <= rings; ++r) {
-        float const phi = -glm::half_pi<float>() + glm::pi<float>() * r * R; // -PI/2 to PI/2
+        float const phi = -glm::half_pi<float>() + glm::pi<float>() * r * R; // de -PI/2 a PI/2
         float const y = std::sin(phi);
         float const ringRadius = std::cos(phi); 
 
         for (unsigned int s = 0; s <= sectors; ++s) {
-            float const theta = 2.0f * glm::pi<float>() * s * S; // 0 to 2*PI
+            float const theta = 2.0f * glm::pi<float>() * s * S; // de 0 a 2*PI
             float const x = ringRadius * std::cos(theta);
             float const z = ringRadius * std::sin(theta);
 
             Vertex v;
             v.position = glm::vec3(x, y, z) * radius;
-            v.normal = glm::vec3(x, y, z); // Outward pointing normal
+            v.normal = glm::vec3(x, y, z); // hacia fuera
             v.texCoords = glm::vec2(s * S, r * R);
             vertices.push_back(v);
         }
     }
 
-    // Generate Indices with Counter-Clockwise (CCW) winding
+    // Índices en sentido antihorario (CCW): dos triángulos por cuadrado
     unsigned int const stride = sectors + 1;
     for (unsigned int r = 0; r < rings; ++r) {
         for (unsigned int s = 0; s < sectors; ++s) {
@@ -142,12 +142,10 @@ std::unique_ptr<Primitive> GeometryGenerator::CreateSphere(float radius, unsigne
             unsigned int bottom = (r + 1) * stride + s;
             unsigned int bottomNext = (r + 1) * stride + (s + 1);
 
-            // First triangle (CCW)
             indices.push_back(current);
             indices.push_back(bottomNext);
             indices.push_back(next);
 
-            // Second triangle (CCW)
             indices.push_back(current);
             indices.push_back(bottom);
             indices.push_back(bottomNext);

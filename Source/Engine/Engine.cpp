@@ -1,5 +1,3 @@
-#include <iostream>
-
 #include "Engine.h"
 #include "Window/Window.h"
 #include "Input/Input.h"
@@ -14,8 +12,6 @@
 #include "../Utils/Log.h"
 
 #include <glad/glad.h>
-#include <IL/il.h>
-#include <assimp/version.h>
 #include <imgui.h>
 
 #ifdef _DEBUG
@@ -28,20 +24,18 @@
 #include <psapi.h>
 #endif
 
-// Constructor
-Engine::Engine() 
+Engine::Engine()
 {
     LOG("Constructor Engine::Engine");
 
-    // Measure the amount of ms that takes to execute the Engine constructor and LOG the result
+    // Mide lo que tarda el constructor (se escribe en el log al final)
 	Timer timer = Timer();
     startupTime = Timer();
     frameTime = PerfTimer();
     lastSecFrameTime = PerfTimer();
-    frames = 0;
 
-    
-    // Modules
+
+    // Módulos
     window = std::make_shared<Window>();
     input = std::make_shared<Input>();
     render = std::make_shared<Render>();
@@ -52,28 +46,24 @@ Engine::Engine()
     ui = std::make_shared<ModuleUI>();
 
 
-    // Ordered for awake / Start / Update
-    // Reverse order of CleanUp
+    // Orden de Awake / Start / Update; CleanUp va al revés
     AddModule(std::static_pointer_cast<Module>(window));
     AddModule(std::static_pointer_cast<Module>(input));
     AddModule(std::static_pointer_cast<Module>(audio));
     AddModule(std::static_pointer_cast<Module>(textures));
     AddModule(std::static_pointer_cast<Module>(resources));
     AddModule(std::static_pointer_cast<Module>(scene));
-
-    // UI module
     AddModule(std::static_pointer_cast<Module>(ui));
 
-    // Render last 
+    // Render el último
     AddModule(std::static_pointer_cast<Module>(render));
 
-    // Log the result of the timer
 	LOG("Timer App Constructor: %f", timer.ReadMSec());
 }
 
-// Static method to get the instance of the Engine class, following the singleton pattern
+// Singleton: se crea en la primera llamada y se destruye al salir
 Engine& Engine::GetInstance() {
-    static Engine instance; // Guaranteed to be destroyed and instantiated on first use
+    static Engine instance;
     return instance;
 }
 
@@ -82,10 +72,8 @@ void Engine::AddModule(std::shared_ptr<Module> module){
     moduleList.push_back(module);
 }
 
-// Called before render is available
 bool Engine::Awake() {
 
-    // Measure the amount of ms that takes to execute the Awake and LOG the result
     Timer timer = Timer();
 
     LOG("Engine::Awake");
@@ -96,16 +84,8 @@ bool Engine::Awake() {
         LOG_ERROR("[Engine] No se pudieron crear las carpetas del proyecto");
     }
 
-    // Add the LoadConfig() method here
-    LoadConfig();
-    
-    // Read the title from the config file and set the variable gameTitle, read targetFrameRate and set the variables
-    //gameTitle = configFile.child("config").child("engine").child("title").child_value();
-    //targetFrameRate = configFile.child("config").child("engine").child("targetFrameRate").attribute("value").as_int();
-
-    //Iterates the module list and calls Awake on each module
     bool result = true;
-    for (const std::shared_ptr<Module>& module : moduleList) 
+    for (const std::shared_ptr<Module>& module : moduleList)
     {
         LOG("[Engine] Inicializando módulo: %s (Awake)", module->name.c_str());
         result = module->Awake();
@@ -116,22 +96,18 @@ bool Engine::Awake() {
         }
     }
 
-    // Log the result of the timer
     LOG("Timer App Awake(): %f ms", timer.ReadMSec());
 
     return result;
 
 }
 
-// Called before the first frame
 bool Engine::Start() {
 
-    // Measure the amount of ms that takes to execute the Start() and LOG the result
     Timer timer = Timer();
 
     LOG("Engine::Start");
 
-    // Iterates the module list and calls Start on each module
     bool result = true;
     for (const std::shared_ptr<Module>& module : moduleList) {
         LOG("[Engine] Arrancando módulo: %s (Start)", module->name.c_str());
@@ -142,17 +118,15 @@ bool Engine::Start() {
         }
     }
 
-    // Log the result of the timer
     LOG("Timer App Start(): %f ms", timer.ReadMSec());
-	
+
     QueryHardwareMetrics();
     UpdateMemoryMetrics();
 
     return result;
 }
 
-// Called each loop iteration
-bool Engine::Update() 
+bool Engine::Update()
 {
 #ifdef _DEBUG
     ZoneScoped;
@@ -176,15 +150,13 @@ bool Engine::Update()
     return ret;
 }
 
-// Called before quitting
 bool Engine::CleanUp() {
 
-    // Measure the amount of ms that takes to execute the Start() and LOG the result
     Timer timer = Timer();
 
     LOG("Engine::CleanUp");
 
-    // Iterates the module list in reverse order and calls CleanUp on each module
+    // En orden inverso al de Awake
     bool result = true;
     for (std::list<std::shared_ptr<Module>>::reverse_iterator it = moduleList.rbegin(); it != moduleList.rend(); ++it) {
         LOG("[Engine] Limpiando módulo: %s (CleanUp)", (*it)->name.c_str());
@@ -194,7 +166,6 @@ bool Engine::CleanUp() {
         }
     }
 
-    // Log the result of the timer
     LOG("Timer App CleanUp(): %f ms", timer.ReadMSec());
 
     return result;
@@ -215,55 +186,45 @@ void Engine::FinishUpdate()
 #ifdef _DEBUG
     ZoneScoped;
 #endif
-    //  Cap the framerate of the gameloop
+    // Limita los FPS a targetFrameRate
     double currentDt = frameTime.ReadMs();
 	float maxFrameDuration = 1000.0f / targetFrameRate;
     if (targetFrameRate > 0 && currentDt < maxFrameDuration) {
         Uint32 delay = (Uint32)(maxFrameDuration - currentDt);
-
-        // Measure accurately the amount of time SDL_Delay() actually waits compared to what was expected
-        PerfTimer delayTimer = PerfTimer();
         SDL_Delay(delay);
-        //LOG("We waited for %I32u ms and got back in %f ms",delay,delayTimer.ReadMs()); // Uncomment this line to see the results
     }
 
-	// Calculate:
-	
-    // Amount of frames since startup
     frameCount++;
 
-    // Amount of time since game start (use a low resolution timer)
+    // Segundos desde el arranque (resolución de ms basta)
     secondsSinceStartup = startupTime.ReadSec();
 
-    // Amount of ms took the last update (dt)
+    // ms del frame, espera incluida
     dt = (float)frameTime.ReadMs();
 
     // Cronómetro del juego: como dt, lo usan los módulos en el frame siguiente
     gameClock.Advance(dt);
 
-    // Amount of frames during the last second
     lastSecFrameCount++;
 
-    // Average FPS for the whole game life
+    // Media de FPS: se mezcla con los frames del último segundo
     if (lastSecFrameTime.ReadMs() > 1000) {
         lastSecFrameTime.Start();
         averageFps = (averageFps + lastSecFrameCount) / 2;
-        framesPerSecond = lastSecFrameCount;
         lastSecFrameCount = 0;
     }
 
-    // Update performance data for editor telemetry & monitoring
+    // Datos de rendimiento para Configuration
     performanceData.totalFrames = frameCount;
     performanceData.uptimeSeconds = (float)secondsSinceStartup;
     performanceData.currentMs = dt;
     performanceData.currentFps = (dt > 0.0f) ? (1000.0f / dt) : 0.0f;
 
-    // Push into circular buffer
     performanceData.fpsHistory[performanceData.historyIndex] = performanceData.currentFps;
     performanceData.msHistory[performanceData.historyIndex] = performanceData.currentMs;
     performanceData.historyIndex = (performanceData.historyIndex + 1) % PerformanceData::HISTORY_CAPACITY;
 
-    // Calculate min, max, avg (skipping startup warmup frames)
+    // Mínimo y máximo sin los primeros frames de calentamiento
     if (frameCount > 10)
     {
         if (performanceData.minFps == 0.0f || (performanceData.currentFps > 0.0f && performanceData.currentFps < performanceData.minFps))
@@ -279,7 +240,7 @@ void Engine::FinishUpdate()
     performanceData.avgFps = averageFps;
     performanceData.avgMs = (averageFps > 0.0f) ? (1000.0f / averageFps) : 0.0f;
 
-    // Periodically update process memory (every 60 frames to minimize OS call overhead)
+    // Consultar la memoria al sistema cuesta: cada 60 frames
     if (frameCount % 60 == 0)
     {
         UpdateMemoryMetrics();
@@ -287,13 +248,11 @@ void Engine::FinishUpdate()
 }
 
 
-// Call modules before each loop iteration
 bool Engine::PreUpdate()
 {
 #ifdef _DEBUG
     ZoneScoped;
 #endif
-    //Iterates the module list and calls PreUpdate on each module
     bool result = true;
     for (const std::shared_ptr<Module>& module : moduleList) {
         result = module->PreUpdate();
@@ -305,13 +264,11 @@ bool Engine::PreUpdate()
     return result;
 }
 
-// Call modules on each loop iteration
 bool Engine::DoUpdate()
 {
 #ifdef _DEBUG
     ZoneScoped;
 #endif
-    //Iterates the module list and calls Update on each module
     bool result = true;
     for (const std::shared_ptr<Module>& module : moduleList) {
         result = module->Update(dt);
@@ -323,13 +280,11 @@ bool Engine::DoUpdate()
     return result;
 }
 
-// Call modules after each loop iteration
 bool Engine::PostUpdate()
 {
 #ifdef _DEBUG
     ZoneScoped;
 #endif
-    //Iterates the module list and calls PostUpdate on each module
     bool result = true;
     for (const std::shared_ptr<Module>& module : moduleList) {
         result = module->PostUpdate();
@@ -339,29 +294,6 @@ bool Engine::PostUpdate()
     }
 
     return result;
-}
-
-// Load config from XML file
-bool Engine::LoadConfig()
-{
-    bool ret = true;
-
-    // Load config.xml file using load_file() method from the xml_document class
-    // If the result is ok get the main node of the XML
-    // else, log the error
-    // check https://pugixml.org/docs/quickstart.html#loading
-
-    //pugi::xml_parse_result result = configFile.load_file("config.xml");
-    //if (result)
-    //{
-    //    LOG("config.xml parsed without errors");
-    //}
-    //else
-    //{
-    //    LOG("Error loading config.xml: %s", result.description());
-    //}
-
-    return ret;
 }
 
 void Engine::QueryHardwareMetrics()
@@ -407,7 +339,7 @@ void Engine::UpdateMemoryMetrics()
 	}
 #endif
 
-	// Dedicated VRAM query (NVIDIA NVX / AMD ATI extension)
+	// VRAM dedicada (extensión NVX de NVIDIA o ATI de AMD)
 	GLint totalMemKb = 0;
 	GLint curAvailMemKb = 0;
 	if (glGetString != nullptr && glGetString(GL_VERSION) != nullptr)
@@ -426,7 +358,7 @@ void Engine::UpdateMemoryMetrics()
 		}
 		else
 		{
-			// AMD ATI extension: GL_VBO_FREE_MEMORY_ATI 0x87FB
+			// Extensión ATI de AMD: GL_VBO_FREE_MEMORY_ATI 0x87FB
 			GLint atiMem[4] = { 0 };
 			glGetIntegerv(0x87FB, atiMem);
 			while (glGetError() != GL_NO_ERROR) {}

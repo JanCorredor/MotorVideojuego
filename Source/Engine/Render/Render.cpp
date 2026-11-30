@@ -88,12 +88,10 @@ Render::Render() : Module()
 	background.a = 255;
 }
 
-// Destructor
 Render::~Render()
 {
 }
 
-// Called before render is available
 bool Render::Awake()
 {
 	LOG("Initializing OpenGL renderer");
@@ -119,7 +117,6 @@ bool Render::Awake()
 	return true;
 }
 
-// Called before the first frame
 bool Render::Start() {
 	LOG("render start");
 
@@ -602,7 +599,6 @@ void Render::CreateFramebuffer(int width, int height)
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// Called each loop iteration
 bool Render::PreUpdate()
 {
 #ifdef _DEBUG
@@ -645,14 +641,14 @@ bool Render::Update(float dt)
 
 void Render::BindDefaultFramebuffer()
 {
-	// Unbind FBO and prepare default framebuffer for UI rendering
+	// La UI se dibuja en el framebuffer por defecto
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 	int winW = Engine::GetInstance().window->GetWidth();
 	int winH = Engine::GetInstance().window->GetHeight();
 	glViewport(0, 0, winW > 0 ? winW : 800, winH > 0 ? winH : 600);
 
-	// Reset states that might affect ImGui
+	// Estados que afectarían a ImGui
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
@@ -950,8 +946,7 @@ bool Render::PostUpdate()
 	return true;
 }
 
-// Called before quitting
-bool Render::CleanUp() 
+bool Render::CleanUp()
 {
 	DestroyFramebuffer();
 	DestroyGameFramebuffer();

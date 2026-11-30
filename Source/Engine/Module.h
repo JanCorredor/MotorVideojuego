@@ -1,9 +1,6 @@
 #pragma once
 
 #include <string>
-//#include "pugixml.hpp"
-
-//class UIElement;
 
 class Module
 {
@@ -21,60 +18,43 @@ public:
 		active = true;
 	}
 
-	// Called before render is available
+	// Al arrancar, antes de que el render esté listo
 	virtual bool Awake()
 	{
 		return true;
 	}
 
-	// Called before the first frame
+	// Antes del primer frame
 	virtual bool Start()
 	{
 		return true;
 	}
 
-	// Called each loop iteration
+	// Cada frame, en este orden: PreUpdate, Update y PostUpdate
 	virtual bool PreUpdate()
 	{
 		return true;
 	}
 
-	// Called each loop iteration
 	virtual bool Update(float dt)
 	{
 		return true;
 	}
 
-	// Called each loop iteration
 	virtual bool PostUpdate()
 	{
 		return true;
 	}
 
-	// Called before quitting
+	// Al cerrar, en orden inverso
 	virtual bool CleanUp()
 	{
 		return true;
 	}
 
-	// Declare a function to read the XML parameters	
-	//virtual bool LoadParameters(pugi::xml_node parameters)
-	//{
-	//	configParameters = parameters;
-	//	return true;
-	//}
-
-	// Declare a virtual function to receive GUI events
-	//virtual bool OnUIMouseClickEvent(UIElement* uiElement)
-	//{
-	//	return true;
-	//}
-
 public:
 
 	std::string name;
 	bool active;
-	// Declare a pugi::xml_node to store the module configuration parameters
-	//pugi::xml_node configParameters;
 
 };

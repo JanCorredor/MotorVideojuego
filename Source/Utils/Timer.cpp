@@ -1,5 +1,5 @@
 // ----------------------------------------------------
-// Timer with milisecons precision
+// Cronómetro con precisión de milisegundos
 // ----------------------------------------------------
 
 #include "Timer.h"

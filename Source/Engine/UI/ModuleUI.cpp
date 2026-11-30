@@ -37,7 +37,6 @@
 #include <cctype>
 #include <string>
 
-#include <functional>
 #include <cfloat>
 #include <stack>
 #include <filesystem>
@@ -166,10 +165,9 @@ bool ModuleUI::Start()
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
 
-	// Setup Dear ImGui style
 	ImGui::StyleColorsDark();
 
-	// When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
+	// Con viewports, las ventanas de plataforma se ven igual que las normales
 	ImGuiStyle& style = ImGui::GetStyle();
 	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 	{
@@ -226,7 +224,7 @@ bool ModuleUI::Update(float dt)
 	(void)dt;
 	bool ret = DrawMainMenuBar();
 
-	// Enable a DockSpace over the entire main viewport so windows can be docked properly
+	// DockSpace sobre todo el viewport principal
 	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 	ImGuiID dockspace_id = ImGui::DockSpaceOverViewport(0, mainViewport);
 
@@ -462,12 +460,11 @@ bool ModuleUI::DrawMainMenuBar()
 			if (render)
 			{
 				RenderSettings rs = render->GetSettings();
-				// Use a local bool for ImGui to manipulate directly
 				bool showDepth = rs.showDepthBuffer;
 				if (ImGui::MenuItem("Z-Buffer (Depth)", nullptr, &showDepth))
 				{
 					rs.showDepthBuffer = showDepth;
-					render->SetSettings(rs); // Force immediate update back to Engine
+					render->SetSettings(rs);
 				}
 			}
 
@@ -2096,9 +2093,7 @@ void ModuleUI::DrawConsolePanel()
 		consoleFilterDirty = false;
 
 		consoleViewCache.clear();
-		std::string searchLower = consoleFilter;
-		std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(),
-			[](unsigned char c) { return (char)std::tolower(c); });
+		const std::string searchLower = FileSystem::ToLower(consoleFilter);
 
 		std::string prevText;
 		LogType prevType = LogType::Info;
@@ -2846,7 +2841,7 @@ void ModuleUI::DrawDepthBufferPanel()
 	if (!render) return;
 
 	RenderSettings rs = render->GetSettings();
-	if (!rs.showDepthBuffer) return; // Window stays hidden if setting is false
+	if (!rs.showDepthBuffer) return;
 
 	bool open = rs.showDepthBuffer;
 	if (ImGui::Begin("Z-Buffer Visualizer", &open))
@@ -2869,7 +2864,7 @@ void ModuleUI::DrawDepthBufferPanel()
 	}
 	ImGui::End();
 
-	// Sync state if closed via the 'X' button
+	// Cerrada con la X: se guarda en los ajustes del render
 	if (!open)
 	{
 		rs.showDepthBuffer = false;
@@ -2943,7 +2938,7 @@ void ModuleUI::DrawSceneFileModals()
 	}
 
 	// =========================================================================
-	// MODAL: SAVE SCENE AS
+	// MODAL: GUARDAR ESCENA COMO
 	// =========================================================================
 	ImGui::SetNextWindowSize(ImVec2(480, 350), ImGuiCond_FirstUseEver);
 	if (ImGui::BeginPopupModal("Save Scene As", nullptr, ImGuiWindowFlags_None))
@@ -3016,9 +3011,7 @@ void ModuleUI::DrawSceneFileModals()
 			}
 
 			std::filesystem::path p(rawName);
-			std::string ext = p.extension().string();
-			std::transform(ext.begin(), ext.end(), ext.begin(),
-				[](unsigned char c) { return (char)std::tolower(c); });
+			const std::string ext = FileSystem::ToLower(p.extension().string());
 
 			if (ext != ".scene" && ext != ".json")
 			{
@@ -3093,7 +3086,7 @@ void ModuleUI::DrawSceneFileModals()
 	}
 
 	// =========================================================================
-	// MODAL: LOAD SCENE
+	// MODAL: CARGAR ESCENA
 	// =========================================================================
 	ImGui::SetNextWindowSize(ImVec2(500, 360), ImGuiCond_FirstUseEver);
 	if (ImGui::BeginPopupModal("Load Scene", nullptr, ImGuiWindowFlags_None))

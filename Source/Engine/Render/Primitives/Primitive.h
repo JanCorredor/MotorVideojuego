@@ -1,7 +1,6 @@
 #pragma once
 #include <vector>
 #include <memory>
-#include <string>
 #include <glm/glm.hpp>
 #include "Vertex.h"
 

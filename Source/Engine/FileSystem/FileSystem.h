@@ -75,6 +75,7 @@ namespace FileSystem
 	std::string GetExtensionLower(const std::string& path);        // "a/b/c.FBX" -> ".fbx"
 	std::string GetParentPath(const std::string& path);            // "a/b/c.fbx" -> "a/b"
 	std::string ToLower(std::string text);
+	bool LessCaseInsensitive(const std::string& a, const std::string& b); // para ordenar nombres
 	bool IsInsideFolder(const std::string& path, const std::string& folder);
 
 	// Si ya existe devuelve una alternativa libre: "x.png" -> "x (1).png"

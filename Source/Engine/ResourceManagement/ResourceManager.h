@@ -63,7 +63,6 @@ public:
 	// cambian, asi que los GameObjects que lo usan no se enteran.
 	bool RenameAsset(const std::string& fromPath, const std::string& toPath);
 
-	bool IsAssetImported(const std::string& assetPath) const;
 	UID GetAssetUID(const std::string& assetPath) const;
 	// UID principal + sub-recursos (las mallas de un modelo)
 	std::vector<UID> GetAssetResources(const std::string& assetPath) const;

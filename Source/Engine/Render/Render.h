@@ -25,21 +25,13 @@ public:
 	Render();
 	virtual ~Render();
 
-	// Called before render is available
 	bool Awake() override;
-
-	// Called before the first frame
 	bool Start() override;
-
-	// Called each loop iteration
 	bool PreUpdate() override;
 	bool Update(float dt) override;
 	bool PostUpdate() override;
-
-	// Called before quitting
 	bool CleanUp() override;
 
-	// Set background color
 	void SetBackgroundColor(SDL_Color color);
 	SDL_Color GetBackgroundColor() const { return background; }
 
@@ -136,7 +128,7 @@ private:
 	unsigned int singleColorShaderProgram = 0; // Shader para el outline
 
 	//ZBuffer
-	unsigned int depthTextureBuffer = 0; // Texture handle for the Z-Buffer
+	unsigned int depthTextureBuffer = 0; // textura del Z-Buffer
 
 	unsigned int depthDebugProgram = 0;
 	unsigned int depthDebugVAO = 0, depthDebugVBO = 0;

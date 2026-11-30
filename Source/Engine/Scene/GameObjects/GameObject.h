@@ -51,8 +51,6 @@ public:
 	// Orden de componentes en el GameObject / Inspector
 	const std::array<ComponentType, COMPONENT_COUNT>& GetComponentOrder() const { return componentOrder; }
 	void SetComponentOrder(const std::array<ComponentType, COMPONENT_COUNT>& newOrder) { componentOrder = newOrder; }
-	bool MoveComponentUp(ComponentType type);
-	bool MoveComponentDown(ComponentType type);
 	bool SwapComponentOrder(ComponentType typeA, ComponentType typeB);
 
 	// Acceso rápido en O(1) directo sin dynamic_cast
@@ -79,7 +77,6 @@ public:
 	// Posición entre sus hermanos: orden de la jerarquía, que el .scene guarda por el orden de la lista
 	int GetSiblingIndex() const;
 	void SetSiblingIndex(int index);
-	bool AddChild(GameObject* child);
 	void RemoveChild(GameObject* child);
 
 	bool IsDescendantOf(const GameObject* ancestor) const;

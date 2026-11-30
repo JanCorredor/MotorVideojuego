@@ -1,5 +1,5 @@
 // ----------------------------------------------------
-// Fast timer with microsecond precision
+// Cronómetro de alta resolución (microsegundos)
 // ----------------------------------------------------
 
 #include "PerfTimer.h"
@@ -18,9 +18,4 @@ void PerfTimer::Start()
 double PerfTimer::ReadMs() const
 {
 	return ((double)(SDL_GetPerformanceCounter() - startTime) / frequency * 1000);
-}
-
-Uint64 PerfTimer::ReadTicks() const
-{
-	return SDL_GetPerformanceCounter() - startTime;
 }

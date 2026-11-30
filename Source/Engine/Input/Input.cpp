@@ -7,14 +7,11 @@
 
 
 #include <cmath>
-#include <algorithm>
-#include <cfloat>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
 #endif
 
-#define MAX_KEYS 300
 #define GAMEPAD_DEADZONE 0.25f
 
 Input::Input() : Module()
@@ -392,11 +389,6 @@ KeyState Input::GetKey(int id) const
 	return keyboard[id];
 }
 
-KeyState Input::GetMouseButtonDown(int id) const
-{
-	return mouseButtons[id - 1];
-}
-
 KeyState Input::GetGamepadButton(GamepadButton button) const
 {
 	if (button >= 0 && button < GAMEPAD_COUNT)
@@ -410,24 +402,6 @@ float Input::GetGamepadAxis(GamepadAxis axis) const
 		return gamepadAxes[axis];
 	return 0.0f;
 }
-//
-//Vector2D Input::GetMousePosition()
-//{
-//	float windowX, windowY;
-//	SDL_GetMouseState(&windowX, &windowY);
-//
-//	SDL_Renderer* renderer = Engine::GetInstance().render->renderer;
-//
-//	float logicalX, logicalY;
-//	SDL_RenderCoordinatesFromWindow(renderer, windowX, windowY, &logicalX, &logicalY);
-//
-//	return Vector2D((int)logicalX, (int)logicalY);
-//}
-//
-//Vector2D Input::GetMouseMotion()
-//{
-//	return Vector2D((float)mouseMotionX, (float)mouseMotionY);
-//}
 
 void Input::ClearMouseInput()
 {

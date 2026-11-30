@@ -16,21 +16,12 @@
 #include "../ResourceManagement/ResourceModel.h"
 
 #include "../Geometry/AABB.h"
-#include "../Geometry/Ray.h"
-#include "../FileSystem/FileSystem.h"
 
 #include <unordered_set>
-#include <unordered_map>
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <utility>
 #include <stack>
-#include <cfloat>
-#include <cmath>
-#include <cstring>
-#include <cctype>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
@@ -57,7 +48,7 @@ bool Scene::Start()
 	LOG("[Scene] Configurando escena por defecto...");
 	isLoadingOrInitializing = true;
 
-	// Instance Editor Camera
+	// Cámara del editor (fuera de la jerarquía de la escena)
 	editorCameraObj = std::make_unique<GameObject>("EditorCamera");
 	auto camTrans = std::make_unique<TransformComponent>(editorCameraObj.get());
 	camTrans->SetPosition(glm::vec4(0.0f, 1.0f, 5.0f, 1.0f));
@@ -215,47 +206,6 @@ GameObject* Scene::Register(std::unique_ptr<GameObject> newObj, GameObject* pare
 	return ptr;
 }
 
-GameObject* Scene::CreateNewGameObject(std::vector<std::unique_ptr<Component>> objComponents, const std::string& name, GameObject* parent)
-{
-	std::string uniqueName = MakeUniqueName(name);
-	auto newObj = std::make_unique<GameObject>(uniqueName);
-
-	std::unordered_set<ComponentType> presentTypes;
-	for (std::unique_ptr<Component>& comp : objComponents)
-	{
-		if (comp)
-		{
-			presentTypes.insert(comp->GetType());
-			newObj->AddComponent(std::move(comp));
-		}
-	}
-
-	if (presentTypes.find(COMPONENT_TRANSFORM) == presentTypes.end())
-	{
-		auto newTrans = std::make_unique<TransformComponent>(newObj.get());
-		newTrans->SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-		newObj->AddComponent(std::move(newTrans));
-	}
-
-	if (presentTypes.find(COMPONENT_MESH) == presentTypes.end())
-	{
-		auto newMesh = std::make_unique<MeshComponent>(newObj.get(), ResourceManager::GetBuiltInMeshUID(PrimitiveType::Cube));
-		newObj->AddComponent(std::move(newMesh));
-	}
-
-	if (presentTypes.find(COMPONENT_MATERIAL) == presentTypes.end())
-	{
-		auto cubeMat = std::make_unique<MaterialComponent>(newObj.get());
-		cubeMat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
-		cubeMat->SetUseTexture(false);
-		newObj->AddComponent(std::move(cubeMat));
-	}
-
-	GameObject* registered = Register(std::move(newObj), parent);
-	LOG("[Scene] GameObject '%s' creado (Total entidades: %zu)", uniqueName.c_str(), sceneEntities.size());
-	return registered;
-}
-
 GameObject* Scene::CreateEmptyGameObject(GameObject* parent)
 {
 	std::string uniqueName = MakeUniqueName("GameObject");
@@ -291,16 +241,6 @@ GameObject* Scene::CreatePrimitive(PrimitiveType type, GameObject* parent)
 	GameObject* registered = Register(std::move(newObj), parent);
 	LOG("[Scene] Primitiva '%s' creada (Total entidades: %zu)", uniqueName.c_str(), sceneEntities.size());
 	return registered;
-}
-
-GameObject* Scene::ImportModel(const std::string& filePath, GameObject* parent)
-{
-	// Se copia a Assets si viene de fuera, se importa a Library y se instancia
-	ResourceManager* resources = Engine::GetInstance().resources.get();
-	if (!resources) return nullptr;
-	const std::string assetPath = resources->ImportExternalFile(filePath, resources->GetImportFolder());
-	const UID modelUID = assetPath.empty() ? INVALID_UID : resources->GetAssetUID(assetPath);
-	return modelUID != INVALID_UID ? InstantiateModel(modelUID, parent) : nullptr;
 }
 
 GameObject* Scene::InstantiateModel(UID modelUID, GameObject* parent)
@@ -591,12 +531,6 @@ void Scene::RebuildSpacePartitioning()
 		staticEntries.size(), octree.GetNodeCount(), octree.GetDepthReached());
 }
 
-void Scene::SetCurrentScenePath(const std::string& path)
-{
-	currentScenePath = path;
-	UpdateWindowTitle();
-}
-
 std::string Scene::GetSceneDisplayName() const
 {
 	if (currentScenePath.empty())
@@ -614,15 +548,6 @@ void Scene::MarkSceneDirty()
 	if (!sceneDirty)
 	{
 		sceneDirty = true;
-		UpdateWindowTitle();
-	}
-}
-
-void Scene::ClearSceneDirty()
-{
-	if (sceneDirty)
-	{
-		sceneDirty = false;
 		UpdateWindowTitle();
 	}
 }

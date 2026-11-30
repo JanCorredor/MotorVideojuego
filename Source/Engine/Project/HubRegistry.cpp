@@ -1,5 +1,6 @@
 #include "HubRegistry.h"
 #include "ProjectInfo.h"
+#include "../FileSystem/FileSystem.h"
 #include "../../Utils/Log.h"
 
 #include <SDL3/SDL.h>
@@ -28,16 +29,10 @@ namespace
 		return dir;
 	}
 
-	std::string Lower(std::string text)
-	{
-		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		return text;
-	}
-
 	// En Windows las rutas no distinguen mayúsculas
 	bool SamePath(const std::string& a, const std::string& b)
 	{
-		return Lower(a) == Lower(b);
+		return FileSystem::ToLower(a) == FileSystem::ToLower(b);
 	}
 
 	std::string DefaultDocumentsDir()

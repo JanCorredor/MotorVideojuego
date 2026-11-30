@@ -12,11 +12,11 @@ Audio::Audio() {
 }
 
 Audio::~Audio() {
-    // Make sure everything is freed in CleanUp
+    // Todo se libera en CleanUp
 }
 
 bool Audio::LoadWavFile(const char* path, SoundData& out) {
-    // SDL_LoadWAV fills spec + allocates buf; free with SDL_free() later.
+    // SDL_LoadWAV rellena spec y reserva buf, que se libera con SDL_free (FreeSound)
     if (!SDL_LoadWAV(path, &out.spec, &out.buf, &out.len)) {
         SDL_Log("SDL_LoadWAV failed for %s: %s", path, SDL_GetError());
         return false;
@@ -26,13 +26,10 @@ bool Audio::LoadWavFile(const char* path, SoundData& out) {
 
 bool Audio::Update(float dt) {
 
-    // Look if system is working and exist music
+    // Bucle de la m√∫sica: se vuelve a encolar cuando est√° a punto de acabarse
     if (active && music_stream_ != nullptr && music_data_.buf != nullptr) {
 
-        // Look if the song finish
         if (SDL_GetAudioStreamQueued(music_stream_) < 50000 && music_data_.len > 50000) {
-
-            // Repete the music
             SDL_PutAudioStreamData(music_stream_, music_data_.buf, music_data_.len);
         }
     }
@@ -52,7 +49,7 @@ void Audio::FreeSound(SoundData& s) {
 bool Audio::EnsureDeviceOpen() {
     if (device_ != 0) return true;
 
-    // Ask for a reasonable default device format (float32, stereo, 48k).
+    // Formato pedido: float32, est√©reo, 48 kHz
     SDL_AudioSpec want{};
     want.format = SDL_AUDIO_F32;
     want.channels = 2;
@@ -64,7 +61,7 @@ bool Audio::EnsureDeviceOpen() {
         return false;
     }
 
-    // Query actual device format (may differ from 'want')
+    // El formato real del dispositivo puede no ser el pedido
     if (!SDL_GetAudioDeviceFormat(device_, &device_spec_, nullptr)) {
         LOG("Audio: SDL_GetAudioDeviceFormat failed: %s", SDL_GetError());
         SDL_CloseAudioDevice(device_);
@@ -72,7 +69,6 @@ bool Audio::EnsureDeviceOpen() {
         return false;
     }
 
-    // Start audio
     SDL_ResumeAudioDevice(device_);
 
     return true;
@@ -95,7 +91,6 @@ bool Audio::EnsureStreams() {
         }
     }
 
-    // Set music volume
     SDL_SetAudioStreamGain(music_stream_, music_volume_);
 
     for (int i = 0; i < MAX_SFX_STREAMS; ++i) {
@@ -112,7 +107,6 @@ bool Audio::EnsureStreams() {
                 return false;
             }
         }
-        // Set SFX volume for each stream in pool
         SDL_SetAudioStreamGain(sfx_pool_[i], sfx_volume_);
     }
 
@@ -125,7 +119,7 @@ bool Audio::Awake() {
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != true /* SDL3 returns bool */) {
         LOG("SDL_INIT_AUDIO failed: %s", SDL_GetError());
         active = false;
-        return true; // don't hard-fail the app
+        return true; // sin audio, el motor sigue
     }
 
     if (!EnsureDeviceOpen()) {
@@ -137,30 +131,28 @@ bool Audio::Awake() {
 }
 
 bool Audio::CleanUp() {
-    // If audio is inactive or already quit elsewhere, don't touch SDL objects.
+    // Sin audio activo (o ya cerrado) no se tocan los objetos de SDL
     if (!active || !SDL_WasInit(SDL_INIT_AUDIO)) {
         music_stream_ = nullptr;
         device_ = 0;
         sfx_.clear();
         FreeSound(music_data_);
-        // Clean pool pointers
         for (int i = 0; i < MAX_SFX_STREAMS; ++i) sfx_pool_[i] = nullptr;
         return true;
     }
 
     LOG("Audio: cleaning up");
 
-    // Optional: stop pulling data while we tear down.
+    // Deja de leer datos mientras se destruye
     if (device_ != 0) SDL_PauseAudioDevice(device_);
 
-    // Destroy streams (auto-unbinds if bound).
+    // Destruir un stream lo desvincula del dispositivo
     if (music_stream_) {
         SDL_DestroyAudioStream(music_stream_);
         music_stream_ = nullptr;
     }
     FreeSound(music_data_);
 
-    // Destroy SFX Pool
     for (int i = 0; i < MAX_SFX_STREAMS; ++i) {
         if (sfx_pool_[i]) {
             SDL_DestroyAudioStream(sfx_pool_[i]);
@@ -171,7 +163,7 @@ bool Audio::CleanUp() {
     for (SoundData& s : sfx_) FreeSound(s);
     sfx_.clear();
 
-    // Close device after streams are gone.
+    // El dispositivo, despu√©s de los streams
     if (device_ != 0) {
         SDL_CloseAudioDevice(device_);
         device_ = 0;
@@ -196,25 +188,24 @@ bool Audio::PlayMusic(const char* path, float fadeTime) {
 
     if (!EnsureStreams()) return false;
 
-    // Stop any existing music: clear stream + free buffer
+    // Para la m√∫sica anterior
     if (music_stream_) {
         SDL_ClearAudioStream(music_stream_);
     }
     FreeSound(music_data_);
 
-    // Load WAV into memory
     if (!LoadWavFile(path, music_data_)) {
         LOG("Audio: cannot load music %s: %s", path, SDL_GetError());
         return false;
     }
 
-    // Set input format of the stream to match this file
+    // El stream convierte del formato del fichero al del dispositivo
     if (!SDL_SetAudioStreamFormat(music_stream_, &music_data_.spec, &device_spec_)) {
         LOG("Audio: SDL_SetAudioStreamFormat(music) failed: %s", SDL_GetError());
         return false;
     }
 
-    // Queue once (simple play). For looping, requeue when drained (TODO).
+    // Se encola una vez; Update la vuelve a encolar para el bucle
     if (!SDL_PutAudioStreamData(music_stream_, music_data_.buf, music_data_.len)) {
         LOG("Audio: SDL_PutAudioStreamData(music) failed: %s", SDL_GetError());
         return false;
@@ -237,7 +228,7 @@ int Audio::LoadFx(const char* path) {
     }
 
     sfx_.push_back(s);
-    return static_cast<int>(sfx_.size()); // 1-based outward index
+    return static_cast<int>(sfx_.size()); // id desde 1
 }
 
 bool Audio::PlayFx(int id, int repeat) {
@@ -247,7 +238,7 @@ bool Audio::PlayFx(int id, int repeat) {
 
     const SoundData& s = sfx_[static_cast<size_t>(id - 1)];
 
-    // --- FIND AVAILABLE STREAM IN POOL ---
+    // Primer stream libre del pool
     SDL_AudioStream* streamToUse = nullptr;
     for (int i = 0; i < MAX_SFX_STREAMS; ++i) {
         if (SDL_GetAudioStreamQueued(sfx_pool_[i]) == 0) {
@@ -257,15 +248,14 @@ bool Audio::PlayFx(int id, int repeat) {
         }
     }
 
-    if (!streamToUse) return false; // All streams busy
+    if (!streamToUse) return false; // todos ocupados
 
-    // Make sure the SFX stream input format matches this sound
     if (!SDL_SetAudioStreamFormat(streamToUse, &s.spec, &device_spec_)) {
         LOG("Audio: SDL_SetAudioStreamFormat(sfx) failed: %s", SDL_GetError());
         return false;
     }
 
-    // Queue sound 'repeat+1' times
+    // Se encola repeat + 1 veces
     for (int i = 0; i <= repeat; ++i) {
         if (!SDL_PutAudioStreamData(streamToUse, s.buf, s.len)) {
             LOG("Audio: SDL_PutAudioStreamData(sfx) failed: %s", SDL_GetError());
@@ -273,8 +263,7 @@ bool Audio::PlayFx(int id, int repeat) {
         }
     }
 
-    // °ESTA ES LA LÕNEA CLAVE QUE TE FALTA!
-    // Fuerza a que el stream se vacÌe por completo para que vuelva a 0 bytes.
+    // Sin flush el stream no llega a 0 bytes y no vuelve a verse libre
     SDL_FlushAudioStream(streamToUse);
 
     return true;
@@ -282,7 +271,6 @@ bool Audio::PlayFx(int id, int repeat) {
 
 void Audio::SetMusicVolume(float volume)
 {
-    // clamp
     if (volume < 0.0f) volume = 0.0f;
     else if (volume > 1.0f) volume = 1.0f;
 
@@ -311,9 +299,8 @@ void Audio::SetSFXVolume(float volume)
 void Audio::StopFx(int id) {
     if (!active || id <= 0) return;
 
-    // Buscamos en todos los canales de audio si este sonido se est?reproduciendo
+    // Canales que est√°n reproduciendo este sonido
     for (int i = 0; i < MAX_SFX_STREAMS; ++i) {
-        // Si el stream existe y el ID coincide con el que queremos parar
         if (sfx_pool_[i] != nullptr && sfx_playing_[i] == id) {
             SDL_ClearAudioStream(sfx_pool_[i]); // Esto limpia la cola, deteniendo el sonido
             sfx_playing_[i] = -1;               // Olvidamos el registro
@@ -324,12 +311,9 @@ void Audio::StopFx(int id) {
 void Audio::StopMusic() {
     if (!active) return;
 
-    // clean stream for stop music
     if (music_stream_) {
         SDL_ClearAudioStream(music_stream_);
     }
-
-    // clean music
     FreeSound(music_data_);
 
     currentMusicPath = "";
@@ -343,7 +327,7 @@ void Audio::StopAllFx() {
     // Recorremos todos los canales de efectos de sonido
     for (int i = 0; i < MAX_SFX_STREAMS; ++i) {
         if (sfx_pool_[i] != nullptr) {
-            SDL_ClearAudioStream(sfx_pool_[i]); // VacÌa la cola de audio al instante
+            SDL_ClearAudioStream(sfx_pool_[i]); // Vac√≠a la cola de audio al instante
             sfx_playing_[i] = -1;               // Resetea el registro del canal
         }
     }

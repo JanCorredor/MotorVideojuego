@@ -57,13 +57,13 @@ public:
 	Input();
 	virtual ~Input();
 
-	// Lifecycle
+	// Ciclo de vida
 	bool Awake();
 	bool Start();
 	bool PreUpdate();
 	bool CleanUp();
 
-	// Keyboard
+	// Teclado
 	KeyState GetKey(int id) const;
 	bool GetKeyDown(int id) const;
 	// Pulsada este frame o mantenida
@@ -73,16 +73,15 @@ public:
 	bool IsShift() const { return IsKeyHeld(SDL_SCANCODE_LSHIFT) || IsKeyHeld(SDL_SCANCODE_RSHIFT); }
 	bool IsAlt() const { return IsKeyHeld(SDL_SCANCODE_LALT) || IsKeyHeld(SDL_SCANCODE_RALT); }
 
-	// Gamepad
+	// Mando
 	KeyState GetGamepadButton(GamepadButton button) const;
 	float GetGamepadAxis(GamepadAxis axis) const;
 	bool IsGamepadConnected() const { return gamepadConnected; }
 
-	// Window events
+	// Eventos de ventana
 	bool GetWindowEvent(EventWindow ev);
 
-	// Mouse
-	KeyState GetMouseButtonDown(int id) const;
+	// Ratón
 	KeyState GetMouseButton(int id) const;
 	bool IsMouseHeld(int id) const { const KeyState s = GetMouseButton(id); return s == KEY_DOWN || s == KEY_REPEAT; }
 	bool IsMouseDown(int id) const { return GetMouseButton(id) == KEY_DOWN; }
@@ -94,24 +93,24 @@ public:
 	int GetMouseMotionX() const { return mouseMotionX; }
 	int GetMouseMotionY() const { return mouseMotionY; }
 
-	// UI Navigation - Nueva API simplificada
+	// Navegación de la UI con el mando
 	void UpdateUINavigation();
 	void SetNavigationEnabled(bool enabled) { navigationEnabled = enabled; }
 	bool IsNavigationEnabled() const { return navigationEnabled; }
 
-	// Files
+	// Ficheros soltados en la ventana
 	bool HasDroppedFile() const { return fileDropped; }
     std::string GetDroppedFilePath() const { return droppedFilePath; }
     void ClearDroppedFile() { fileDropped = false; droppedFilePath.clear(); }
 
 private:
-	// Window events
+	// Eventos de ventana
 	bool windowEvents[WE_COUNT];
 
-	// Keyboard
+	// Teclado
 	KeyState* keyboard;
 
-	// Mouse
+	// Ratón
 	KeyState mouseButtons[NUM_MOUSE_BUTTONS];
 	int mouseMotionX;
 	int mouseMotionY;
@@ -119,25 +118,23 @@ private:
 	int mouseY;
 	float mouseScrollDelta;
 
-	// Gamepad
+	// Mando
 	bool gamepadConnected;
 	SDL_Gamepad* gamepad;
 	KeyState gamepadButtons[GAMEPAD_COUNT];
 	float gamepadAxes[GAMEPAD_AXIS_COUNT];
 
-	// UI Navigation mejorada
+	// Navegación de la UI con el mando
 	bool navigationEnabled;
 	float stickThresholdX;
 	float stickThresholdY;
 	float lastStickX;
 	float lastStickY;
 
-	// Private methods
 	void UpdateGamepadState();
 	void UpdateGamepadButtons();
-	void SimulateMouseClick(int x, int y);
 
-	//Files
+	// Ficheros soltados en la ventana
 	bool fileDropped = false;
     std::string droppedFilePath;
 };

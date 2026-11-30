@@ -9,12 +9,10 @@ Window::Window() : Module()
 	name = "window";
 }
 
-// Destructor
 Window::~Window()
 {
 }
 
-// Called before render is available
 bool Window::Awake()
 {
 	LOG("[SDL3] Inicializando subsistema de video...");
@@ -29,7 +27,7 @@ bool Window::Awake()
 	LOG("[SDL3] Inicializado correctamente (Versión SDL: %d.%d.%d)",
 		SDL_VERSIONNUM_MAJOR(sdlVersion), SDL_VERSIONNUM_MINOR(sdlVersion), SDL_VERSIONNUM_MICRO(sdlVersion));
 
-	// Open GL Config
+	// Contexto OpenGL 4.6 Core con doble búfer, profundidad de 24 bits y stencil de 8
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -40,7 +38,6 @@ bool Window::Awake()
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
 
-	// Create window
 	Uint32 flags = SDL_WINDOW_OPENGL;
 
 #ifdef WINDOW_FULLSCREEN
@@ -66,7 +63,6 @@ bool Window::Awake()
 	SDL_RaiseWindow(window);
 	RefreshSize();
 
-	// Open GL context
 	glContext = SDL_GL_CreateContext(window);
 
 	if (glContext == nullptr)
@@ -83,7 +79,7 @@ bool Window::Awake()
 	LOG("[OpenGL] Contexto OpenGL 4.6 Core Profile creado exitosamente.");
 	SDL_GL_SetSwapInterval(1);
 
-	// Start GLAD (Load OpenGL Functions with GLAD)
+	// GLAD carga los punteros a las funciones de OpenGL
 	LOG("[GLAD] Cargando punteros de funciones OpenGL...");
 	if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)))
 	{
@@ -106,12 +102,10 @@ bool Window::Awake()
 	return true;
 }
 
-// Called before quitting
 bool Window::CleanUp()
 {
 	LOG("Destroying SDL window and quitting all SDL systems");
-	
-	// Destroy Open GL COntext
+
 	if (glContext != nullptr)
 	{
 		SDL_GL_DestroyContext(glContext);
@@ -119,19 +113,16 @@ bool Window::CleanUp()
 	}
 
 
-	// Destroy window
 	if (window != nullptr)
 	{
 		SDL_DestroyWindow(window);
 		window = nullptr;
 	}
 
-	// Quit SDL subsystems
 	SDL_Quit();
 	return true;
 }
 
-// Set new window title
 void Window::SetTitle(const std::string& newTitle)
 {
 	title = newTitle;
@@ -237,7 +228,7 @@ void Window::SetFullscreen(bool enabled)
 {
 	if (window == nullptr) return;
 
-	// Save mouse Position
+	// Posición relativa del ratón, para dejarlo en el mismo sitio tras el cambio
 	float mouseX, mouseY;
 	SDL_GetMouseState(&mouseX, &mouseY);
 
@@ -251,6 +242,5 @@ void Window::SetFullscreen(bool enabled)
 	// Tamaño real tras el cambio de modo
 	RefreshSize();
 
-	// Reposition the cursor in the same relative position
 	SDL_WarpMouseInWindow(window, relX * windowWidth, relY * windowHeight);
 }

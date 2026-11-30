@@ -288,58 +288,6 @@ bool GameObject::SwapComponentOrder(ComponentType typeA, ComponentType typeB)
     return false;
 }
 
-bool GameObject::MoveComponentUp(ComponentType type)
-{
-    size_t idx = COMPONENT_COUNT;
-    for (size_t i = 0; i < COMPONENT_COUNT; ++i)
-    {
-        if (componentOrder[i] == type)
-        {
-            idx = i;
-            break;
-        }
-    }
-    if (idx == 0 || idx >= COMPONENT_COUNT) return false;
-
-    for (size_t i = idx; i > 0; --i)
-    {
-        ComponentType prevType = componentOrder[i - 1];
-        if (components[prevType] != nullptr)
-        {
-            std::swap(componentOrder[idx], componentOrder[i - 1]);
-            NotifySceneModified();
-            return true;
-        }
-    }
-    return false;
-}
-
-bool GameObject::MoveComponentDown(ComponentType type)
-{
-    size_t idx = COMPONENT_COUNT;
-    for (size_t i = 0; i < COMPONENT_COUNT; ++i)
-    {
-        if (componentOrder[i] == type)
-        {
-            idx = i;
-            break;
-        }
-    }
-    if (idx >= COMPONENT_COUNT - 1) return false;
-
-    for (size_t i = idx + 1; i < COMPONENT_COUNT; ++i)
-    {
-        ComponentType nextType = componentOrder[i];
-        if (components[nextType] != nullptr)
-        {
-            std::swap(componentOrder[idx], componentOrder[i]);
-            NotifySceneModified();
-            return true;
-        }
-    }
-    return false;
-}
-
 int GameObject::GetSiblingIndex() const
 {
     if (parent == nullptr) return 0;
@@ -438,11 +386,6 @@ bool GameObject::SetParent(GameObject* newParent, bool keepWorldTransform)
     }
     NotifySceneModified();
     return true;
-}
-
-bool GameObject::AddChild(GameObject* child)
-{
-    return child != nullptr && child->SetParent(this);
 }
 
 void GameObject::RemoveChild(GameObject* child)

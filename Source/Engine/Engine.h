@@ -1,11 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 #include <list>
 #include <string>
 
 #include "Module.h"
-#include "../Engine/System/PerformanceMonitor.h" // Se incluye para que conozca el tamaño exacto de PerformanceData al devolverlo por referencia
 #include "../Utils/Timer.h"
 #include "../Utils/PerfTimer.h"
 #include "Time/GameClock.h"
@@ -19,6 +19,33 @@ class Scene;
 class ModuleUI;
 class TextureManager;
 class ResourceManager;
+
+// Rendimiento por frame. El historial es un ring buffer de tamaño fijo: ninguna asignación por frame.
+struct PerformanceData
+{
+	static constexpr size_t HISTORY_CAPACITY = 100;
+	float fpsHistory[HISTORY_CAPACITY] = { 0.0f };
+	float msHistory[HISTORY_CAPACITY] = { 0.0f };
+	size_t historyIndex = 0;   // siguiente posición a escribir (offset para PlotLines)
+
+	float currentFps = 0.0f;
+	float currentMs = 0.0f;
+
+	float minFps = 0.0f;
+	float maxFps = 0.0f;
+	float avgFps = 0.0f;
+
+	float minMs = 0.0f;
+	float maxMs = 0.0f;
+	float avgMs = 0.0f;
+
+	size_t totalFrames = 0;
+	float uptimeSeconds = 0.0f;
+
+	// Memoria RAM del proceso
+	size_t processMemoryMB = 0;
+	size_t processPeakMemoryMB = 0;
+};
 
 struct HardwareMetrics
 {
@@ -56,22 +83,14 @@ class Engine
 {
 public:
 
-	// Public method to get the instance of the Singleton
 	static Engine& GetInstance();
 
-	//	
 	void AddModule(std::shared_ptr<Module> module);
 
-	// Called before render is available
+	// Ciclo de vida: los mismos pasos que Module, para todos los módulos en orden
 	bool Awake();
-
-	// Called before the first frame
 	bool Start();
-
-	// Called each loop iteration
-	bool Update();
-
-	// Called before quitting
+	bool Update(); // un frame completo
 	bool CleanUp();
 
 	float GetDt() const {
@@ -106,31 +125,19 @@ public:
 
 private:
 
-	// Private constructor to prevent instantiation
-	// Constructor
+	// Singleton: solo GetInstance lo crea y no se copia
 	Engine();
-
-	// Delete copy constructor and assignment operator to prevent copying
 	Engine(const Engine&) = delete;
 	Engine& operator=(const Engine&) = delete;
 
-	// Call modules before each loop iteration
+	// Inicio y final de cada frame: tiempos, límite de FPS y métricas
 	void PrepareUpdate();
-
-	// Call modules before each loop iteration
 	void FinishUpdate();
 
-	// Call modules before each loop iteration
+	// Llaman a la fase correspondiente de cada módulo
 	bool PreUpdate();
-
-	// Call modules on each loop iteration
 	bool DoUpdate();
-
-	// Call modules after each loop iteration
 	bool PostUpdate();
-
-	// Load config file
-	bool LoadConfig();
 
 	std::list<std::shared_ptr<Module>> moduleList;
 
@@ -147,7 +154,7 @@ public:
 		EXIT
 	};
 
-	// Modules
+	// Módulos
 	std::shared_ptr<Window> window;
 	std::shared_ptr<Input> input;
 	std::shared_ptr<Render> render;
@@ -160,13 +167,9 @@ public:
 
 private:
 
-	// Delta time
+	// ms del último frame
 	float dt;
-	//Frames since startup
-	int frames;
 
-	// Calculate timing measures
-	// required variables are provided:
 	Timer startupTime;
 	PerfTimer frameTime;
 	PerfTimer lastSecFrameTime;
@@ -174,13 +177,12 @@ private:
 	GameClock gameClock; // estado del Play y reloj de juego
 
 	int frameCount = 0;
-	int framesPerSecond = 0;
 	int lastSecFrameCount = 0;
 
 	float averageFps = 0.0f;
 	int secondsSinceStartup = 0;
 
-	//Maximun frame duration in miliseconds.
+	// Límite de FPS (0 = sin límite)
 	int targetFrameRate = 60;
 
 	PerformanceData performanceData;
@@ -188,5 +190,3 @@ private:
 	void QueryHardwareMetrics();
 	void UpdateMemoryMetrics();
 };
-
-//extern ENGINE_API Engine* Engine; TODO

@@ -7,36 +7,27 @@
 
 #define DEFAULT_MUSIC_FADE_TIME 2.0f
 
-struct _Mix_Music;
-
 class Audio : public Module
 {
 public:
 
     Audio();
-
-    // Destructor
     virtual ~Audio();
 
-    // Called before render is available
     bool Awake() override;
-
-    // Update the estate every frame
     bool Update(float dt) override;
-
-    // Called before quitting
     bool CleanUp() override;
 
-    // Play a music file
+    // Música en bucle desde un WAV
     bool PlayMusic(const char* path, float fadeTime = DEFAULT_MUSIC_FADE_TIME);
 
-    // Load a WAV in memory
+    // Carga un WAV en memoria y devuelve su id (desde 1; 0 = error)
     int LoadFx(const char* path);
 
-    // Play a previously loaded WAV
+    // Reproduce un WAV ya cargado; repeat = repeticiones extra
     bool PlayFx(int fx, int repeat = 0);
 
-    // Volume control
+    // Volumen
     void SetMusicVolume(float volume); // 0.0f - 1.0f
     void SetSFXVolume(float volume);   // 0.0f - 1.0f
 
@@ -50,31 +41,30 @@ public:
 private:
 
     struct SoundData {
-        SDL_AudioSpec spec{};  // source format
+        SDL_AudioSpec spec{};  // formato del fichero
         Uint8* buf{ nullptr };
         Uint32 len{ 0 };  // bytes
     };
 
-    // Device and default output format
+    // Dispositivo y su formato de salida
     SDL_AudioDeviceID device_{ 0 };
     SDL_AudioSpec     device_spec_{};
 
     // Streams
-    SDL_AudioStream* music_stream_{ nullptr }; // for background music (single)
+    SDL_AudioStream* music_stream_{ nullptr }; // uno solo, para la música
 
-    // Loaded sounds
+    // Sonidos cargados
     SoundData music_data_{};
-    std::vector<SoundData> sfx_; // 1-based indexing outwardly
-    static const int MAX_SFX_STREAMS = 16; // Maximos sonidos simultaneos
+    std::vector<SoundData> sfx_; // fuera de la clase se indexa desde 1
+    static const int MAX_SFX_STREAMS = 16; // máximo de sonidos simultáneos
     SDL_AudioStream* sfx_pool_[MAX_SFX_STREAMS];
     int sfx_playing_[MAX_SFX_STREAMS];
 
 
-    // Volume control
-    float music_volume_ = 1.0f; // 0.0 = mute, 1.0 = full
+    // Volumen
+    float music_volume_ = 1.0f; // 0 = silencio, 1 = máximo
     float sfx_volume_ = 1.0f;
 
-    // helpers
     bool LoadWavFile(const char* path, SoundData& out);
     void FreeSound(SoundData& s);
     bool EnsureDeviceOpen();

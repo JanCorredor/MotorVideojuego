@@ -2,9 +2,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
-#include <cstdint>
-#include <glm/glm.hpp>
 #include <nlohmann/json_fwd.hpp>
 
 class GameObject;
