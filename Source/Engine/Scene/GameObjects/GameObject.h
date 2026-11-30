@@ -96,6 +96,8 @@ public:
 
 	void NotifySceneModified() const;
 
+	// Activo él y todos sus padres
+	bool IsActiveInHierarchy() const;
 	bool HasWorldAABB() const;
 	AABB GetWorldAABB() const;
 	// Mallas activas del objeto y de sus hijos activos (inválida si no hay ninguna)

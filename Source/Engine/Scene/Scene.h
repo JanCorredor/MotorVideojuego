@@ -38,6 +38,8 @@ public:
 	// Creación de GameObjects con soporte para padre opcional (nullptr = cuelga de sceneRoot)
 	GameObject* CreateEmptyGameObject(GameObject* parent = nullptr);
 	GameObject* CreatePrimitive(PrimitiveType type, GameObject* parent = nullptr);
+	// Cámara de juego en el primer display libre; si la escena no tiene Main Camera, pasa a serlo
+	GameObject* CreateCamera(GameObject* parent = nullptr);
 	// Crea un GameObject por nodo de un modelo importado (ResourceModel)
 	GameObject* InstantiateModel(UID modelUID, GameObject* parent = nullptr);
 	// El ResourceManager avisa de que estos recursos se han borrado: los componentes los sueltan
@@ -55,6 +57,10 @@ public:
 	// Cámara del editor (fuera de la jerarquía) y cámara de juego ("Main Camera" en el .scene)
 	GameObject* GetEditorCameraObject() const { return editorCameraObj.get(); }
 	GameObject* GetGameCameraObject() const { return gameCameraPtr; }
+	void SetGameCamera(GameObject* cameraObject); // solo un objeto de la escena con cámara (o nullptr)
+	std::vector<GameObject*> GetCameras() const;  // las de juego, en el orden de la Hierarchy
+	// La que se ve en un display de la vista Game: la Main Camera si apunta a él; si no, la primera que lo haga
+	GameObject* GetCameraForDisplay(int display) const;
 
 	// Selección múltiple. El activo (el último seleccionado) es el que usan Inspector, cámara y drag & drop.
 	// El root y objetos que no pertenezcan a la escena se rechazan.

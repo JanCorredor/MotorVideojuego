@@ -474,6 +474,15 @@ AABB GameObject::GetWorldAABB() const
     return AABB(pos - glm::vec3(0.1f), pos + glm::vec3(0.1f));
 }
 
+bool GameObject::IsActiveInHierarchy() const
+{
+    for (const GameObject* node = this; node != nullptr; node = node->parent)
+    {
+        if (!node->active) return false;
+    }
+    return true;
+}
+
 AABB GameObject::GetHierarchyAABB() const
 {
     AABB result;

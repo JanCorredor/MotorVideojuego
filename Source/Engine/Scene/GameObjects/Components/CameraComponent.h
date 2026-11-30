@@ -57,6 +57,13 @@ public:
     float nearPlane = 0.1f;
     float farPlane = 500.0f;
 
+    // Cámaras de juego
+    bool frustumCulling = true; // la vista Game descarta lo que queda fuera de su frustum
+    float orthoSize = 5.0f;     // mitad del alto visible en ortográfica
+    int targetDisplay = 0;      // display de la vista Game en el que se ve (0 = Display 1), como en Unity
+    static constexpr int MAX_DISPLAYS = 8;
+
+    // Perspectiva u ortográfica (en la del editor, el alto visible sale de la distancia al pivote)
     bool IsOrthographic() const { return orthographic; }
     void SetOrthographic(bool ortho) { orthographic = ortho; }
 

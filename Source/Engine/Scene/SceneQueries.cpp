@@ -1,5 +1,6 @@
 #include "Scene.h"
 #include "GameObjects/Components/MeshComponent.h"
+#include "GameObjects/Components/CameraComponent.h"
 #include "../Render/Primitives/Primitive.h"
 #include "../../Utils/PerfTimer.h"
 
@@ -167,4 +168,35 @@ GameObject* Scene::PickObject(const Ray& ray, float maxDistance, float* outDista
 	hasLastPickRay = true;
 	if (outDistance) *outDistance = best ? bestDistance : 0.0f;
 	return best;
+}
+
+std::vector<GameObject*> Scene::GetCameras() const
+{
+	// Preorden por toda la jerarquía (también las ramas desactivadas): el orden de la Hierarchy
+	std::vector<GameObject*> cameras;
+	std::vector<GameObject*> stack(sceneRoot.GetChildren().rbegin(), sceneRoot.GetChildren().rend());
+	while (!stack.empty())
+	{
+		GameObject* node = stack.back();
+		stack.pop_back();
+		if (node->GetComponent<CameraComponent>() != nullptr) cameras.push_back(node);
+		const std::vector<GameObject*>& children = node->GetChildren();
+		stack.insert(stack.end(), children.rbegin(), children.rend());
+	}
+	return cameras;
+}
+
+GameObject* Scene::GetCameraForDisplay(int display) const
+{
+	const auto renders = [display](const GameObject* object)
+	{
+		const CameraComponent* camera = object ? object->GetComponent<CameraComponent>() : nullptr;
+		return camera && camera->IsActive() && object->IsActiveInHierarchy() && camera->targetDisplay == display;
+	};
+	if (renders(gameCameraPtr)) return gameCameraPtr;
+	for (GameObject* camera : GetCameras())
+	{
+		if (renders(camera)) return camera;
+	}
+	return nullptr;
 }

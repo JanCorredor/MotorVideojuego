@@ -496,6 +496,14 @@ bool ModuleUI::DrawMainMenuBar()
 					scene->SetSelected(created);
 				}
 			}
+			if (ImGui::MenuItem("Camera"))
+			{
+				if (scene)
+				{
+					GameObject* created = scene->CreateCamera();
+					scene->SetSelected(created);
+				}
+			}
 			ImGui::SeparatorText("3D Primitives");
 			const PrimitiveType types[] = {
 				PrimitiveType::Cube,
@@ -696,14 +704,17 @@ void ModuleUI::DrawScenePanel()
 		RenderSettings rs = render->GetSettings();
 		bool barChanged = false;
 
-		if (ImGui::Checkbox("Frustum Culling", &rs.cullFromGameCameraInScene))
+		static const char* shadingModes[] = { "Shaded", "Wireframe", "Shaded Wireframe" };
+		int shadingIndex = (int)rs.shading;
+		ImGui::SetNextItemWidth(140.0f);
+		if (ImGui::Combo("##Shading", &shadingIndex, shadingModes, IM_ARRAYSIZE(shadingModes)))
 		{
-			if (rs.cullFromGameCameraInScene)
-			{
-				rs.frustumCulling = true;
-			}
+			rs.shading = (ShadingMode)shadingIndex;
 			barChanged = true;
 		}
+		ImGui::SameLine();
+
+		barChanged |= ImGui::Checkbox("Culling Main Camera", &rs.cullingPreview);
 		ImGui::SameLine();
 		barChanged |= ImGui::Checkbox("AABB", &rs.drawAABB);
 		ImGui::SameLine();
@@ -714,7 +725,7 @@ void ModuleUI::DrawScenePanel()
 			render->SetSettings(rs);
 		}
 
-		const CullingStats& cStats = render->GetCullingStats();
+		const CullingStats& cStats = render->GetStats().scene;
 		ImGui::SameLine();
 		ImGui::TextDisabled("| Visibles: %d/%d (Culled: %d)", cStats.visibleObjects, cStats.totalMeshObjects, cStats.culledObjects);
 		ImGui::Separator();
@@ -822,7 +833,24 @@ void ModuleUI::DrawGamePanel()
 	if (render) render->SetGameViewportVisible(true);
 
 	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* gameCam = scene ? scene->GetGameCameraObject() : nullptr;
+
+	// Display de la vista Game: se ve la cámara que apunta a él (como en Unity)
+	int display = render ? render->GetGameDisplay() : 0;
+	char displayLabel[16];
+	snprintf(displayLabel, sizeof(displayLabel), "Display %d", display + 1);
+	ImGui::SetNextItemWidth(110.0f);
+	if (ImGui::BeginCombo("##GameDisplay", displayLabel))
+	{
+		for (int i = 0; i < CameraComponent::MAX_DISPLAYS; ++i)
+		{
+			char label[16];
+			snprintf(label, sizeof(label), "Display %d", i + 1);
+			if (ImGui::Selectable(label, i == display) && render) render->SetGameDisplay(i);
+		}
+		ImGui::EndCombo();
+	}
+	display = render ? render->GetGameDisplay() : 0;
+	GameObject* gameCam = scene ? scene->GetCameraForDisplay(display) : nullptr;
 
 	ImVec2 viewportSize = ImGui::GetContentRegionAvail();
 	if (render && viewportSize.x > 0 && viewportSize.y > 0)
@@ -830,9 +858,9 @@ void ModuleUI::DrawGamePanel()
 		render->SetGameViewportSize((int)viewportSize.x, (int)viewportSize.y);
 	}
 
-	if (!gameCam || !gameCam->IsActive() || !gameCam->GetComponent<CameraComponent>())
+	if (!gameCam)
 	{
-		ImGui::TextDisabled("Display 1: No cameras rendering.");
+		ImGui::TextDisabled("Display %d: No cameras rendering.", display + 1);
 		ImGui::End();
 		return;
 	}
@@ -840,7 +868,14 @@ void ModuleUI::DrawGamePanel()
 	unsigned int gameTexture = render ? render->GetGameTexture() : 0;
 	if (gameTexture != 0 && viewportSize.x > 0 && viewportSize.y > 0)
 	{
+		const ImVec2 imagePos = ImGui::GetCursorScreenPos();
 		ImGui::Image((ImTextureID)(intptr_t)gameTexture, viewportSize, ImVec2(0, 1), ImVec2(1, 0));
+
+		// Culling de la vista Game, encima de la imagen
+		const CullingStats& gameStats = render->GetStats().game;
+		char text[64];
+		snprintf(text, sizeof(text), "Visibles: %d/%d", gameStats.visibleObjects, gameStats.totalMeshObjects);
+		ImGui::GetWindowDrawList()->AddText(ImVec2(imagePos.x + 6.0f, imagePos.y + 4.0f), IM_COL32(230, 230, 230, 200), text);
 	}
 
 	ImGui::End();
@@ -1870,9 +1905,55 @@ void ModuleUI::DrawInspectorPanel()
 						if (cam)
 						{
 							bool camModified = false;
-							camModified |= ImGui::SliderFloat("FOV (Grados)", &cam->fov, 10.0f, 120.0f, "%.1f");
+
+							// Main Camera: la que dibuja la vista Game (Display 1) y la que guarda el .scene
+							if (scene && scene->GetGameCameraObject() == selectedGameObject)
+							{
+								ImGui::TextDisabled("Main Camera de la escena");
+							}
+							else if (scene && ImGui::Button("Hacer Main Camera"))
+							{
+								scene->SetGameCamera(selectedGameObject);
+							}
+
+							static const char* projections[] = { "Perspectiva", "Ortográfica" };
+							int projection = cam->IsOrthographic() ? 1 : 0;
+							if (ImGui::Combo("Proyección", &projection, projections, IM_ARRAYSIZE(projections)))
+							{
+								cam->SetOrthographic(projection == 1);
+								camModified = true;
+							}
+							if (cam->IsOrthographic())
+							{
+								camModified |= ImGui::DragFloat("Tamaño (mitad del alto)", &cam->orthoSize, 0.05f, 0.01f, 1000.0f, "%.2f");
+							}
+							else
+							{
+								camModified |= ImGui::SliderFloat("FOV (Grados)", &cam->fov, 10.0f, 120.0f, "%.1f");
+							}
 							camModified |= ImGui::DragFloat("Near Plane", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
 							camModified |= ImGui::DragFloat("Far Plane", &cam->farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
+
+							char displayLabel[16];
+							snprintf(displayLabel, sizeof(displayLabel), "Display %d", cam->targetDisplay + 1);
+							if (ImGui::BeginCombo("Target Display", displayLabel))
+							{
+								for (int i = 0; i < CameraComponent::MAX_DISPLAYS; ++i)
+								{
+									char label[16];
+									snprintf(label, sizeof(label), "Display %d", i + 1);
+									if (ImGui::Selectable(label, i == cam->targetDisplay))
+									{
+										cam->targetDisplay = i;
+										camModified = true;
+									}
+								}
+								ImGui::EndCombo();
+							}
+
+							ImGui::Spacing();
+							ImGui::SeparatorText("Frustum Culling");
+							camModified |= ImGui::Checkbox("Frustum Culling de esta cámara", &cam->frustumCulling);
 							if (camModified)
 							{
 								selectedGameObject->NotifySceneModified();
@@ -1880,16 +1961,9 @@ void ModuleUI::DrawInspectorPanel()
 
 							if (Render* render = Engine::GetInstance().render.get())
 							{
-								ImGui::Spacing();
-								ImGui::SeparatorText("Frustum Culling");
 								RenderSettings rs = render->GetSettings();
 								bool camCullChanged = false;
-								camCullChanged |= ImGui::Checkbox("Frustum Culling Activo", &rs.frustumCulling);
-								if (ImGui::Checkbox("Ver Frustum Culling desde Cámara del Editor", &rs.cullFromGameCameraInScene))
-								{
-									if (rs.cullFromGameCameraInScene) rs.frustumCulling = true;
-									camCullChanged = true;
-								}
+								camCullChanged |= ImGui::Checkbox("Ver en Scene el culling de la Main Camera", &rs.cullingPreview);
 								camCullChanged |= ImGui::Checkbox("Dibujar Frustum", &rs.drawFrustum);
 								if (camCullChanged)
 								{
@@ -2457,7 +2531,13 @@ void ModuleUI::DrawConfigurationPanel()
 				settingsChanged |= ImGui::Checkbox("Depth Test (GL_DEPTH_TEST)", &rs.depthTest);
 				settingsChanged |= ImGui::Checkbox("Face Culling (GL_CULL_FACE)", &rs.cullFace);
 				settingsChanged |= ImGui::Checkbox("Iluminación Direccional (Shader Lighting)", &rs.lighting);
-				settingsChanged |= ImGui::Checkbox("Modo Wireframe (GL_LINE)", &rs.wireframe);
+				static const char* shadingModes[] = { "Shaded", "Wireframe (GL_LINE)", "Shaded Wireframe" };
+				int shadingIndex = (int)rs.shading;
+				if (ImGui::Combo("Modo de Sombreado (Scene)", &shadingIndex, shadingModes, IM_ARRAYSIZE(shadingModes)))
+				{
+					rs.shading = (ShadingMode)shadingIndex;
+					settingsChanged = true;
+				}
 				settingsChanged |= ImGui::Checkbox("Resaltar Selección", &rs.highlightSelection);
 
 				// ColorEdit para seleccionar el color del outline en tiempo real
@@ -2483,8 +2563,9 @@ void ModuleUI::DrawConfigurationPanel()
 
 				ImGui::Spacing();
 				ImGui::SeparatorText("Space Partitioning & Frustum Culling");
-				settingsChanged |= ImGui::Checkbox("Frustum Culling Activo", &rs.frustumCulling);
-				settingsChanged |= ImGui::Checkbox("Evaluar Culling desde Main Camera en Scene", &rs.cullFromGameCameraInScene);
+				settingsChanged |= ImGui::Checkbox("Frustum Culling en la vista Scene", &rs.editorFrustumCulling);
+				settingsChanged |= ImGui::Checkbox("Evaluar Culling desde Main Camera en Scene", &rs.cullingPreview);
+				ImGui::TextDisabled("El culling de la vista Game lo activa cada cámara en su Inspector.");
 
 				Scene* scenePtr = Engine::GetInstance().scene.get();
 				if (scenePtr)
@@ -2510,13 +2591,18 @@ void ModuleUI::DrawConfigurationPanel()
 					}
 				}
 
-				settingsChanged |= ImGui::Checkbox("Dibujar AABB (Verde)", &rs.drawAABB);
+				settingsChanged |= ImGui::Checkbox("Dibujar AABB (Verde: la ve la Main Camera | Rojo: no)", &rs.drawAABB);
+				settingsChanged |= ImGui::Checkbox("Dibujar Caja de la Selección (Amarillo)", &rs.drawSelectedAABB);
 				settingsChanged |= ImGui::Checkbox("Dibujar Octree (Cian)", &rs.drawOctree);
-				settingsChanged |= ImGui::Checkbox("Dibujar Frustum Main Camera (Ámbar)", &rs.drawFrustum);
+				settingsChanged |= ImGui::Checkbox("Dibujar Frustum Main Camera (Ámbar) y cámaras seleccionadas", &rs.drawFrustum);
+				settingsChanged |= ImGui::Checkbox("Dibujar Rayo del Picking (Magenta)", &rs.drawPickRay);
 
-				const CullingStats& cStats = rnd->GetCullingStats();
-				ImGui::BulletText("Mallas Activas: %d (Visibles: %d | Descartadas por Culling: %d)",
+				const CullingStats& cStats = rnd->GetStats().scene;
+				const CullingStats& gStats = rnd->GetStats().game;
+				ImGui::BulletText("Scene: %d mallas activas (Visibles: %d | Descartadas por Culling: %d)",
 					cStats.totalMeshObjects, cStats.visibleObjects, cStats.culledObjects);
+				ImGui::BulletText("Game: %d mallas activas (Visibles: %d | Descartadas por Culling: %d)",
+					gStats.totalMeshObjects, gStats.visibleObjects, gStats.culledObjects);
 				if (scenePtr)
 				{
 					const Octree& octree = scenePtr->GetOctree();

@@ -53,6 +53,9 @@ std::unique_ptr<Component> CameraComponent::Clone(GameObject* newOwner) const
     clone->nearPlane = this->nearPlane;
     clone->farPlane = this->farPlane;
     clone->orthographic = this->orthographic;
+    clone->frustumCulling = this->frustumCulling;
+    clone->orthoSize = this->orthoSize;
+    clone->targetDisplay = this->targetDisplay;
     clone->movementSpeed = this->movementSpeed;
     clone->mouseSensitivity = this->mouseSensitivity;
     clone->distance = this->distance;
@@ -70,6 +73,10 @@ void CameraComponent::Save(nlohmann::json& out) const
     out["fov"] = fov;
     out["near"] = nearPlane;
     out["far"] = farPlane;
+    out["frustumCulling"] = frustumCulling;
+    out["orthographic"] = orthographic;
+    out["orthoSize"] = orthoSize;
+    out["targetDisplay"] = targetDisplay;
 }
 
 void CameraComponent::Load(const nlohmann::json& in)
@@ -78,9 +85,15 @@ void CameraComponent::Load(const nlohmann::json& in)
     JsonHelpers::Read(in, "fov", fov);
     JsonHelpers::Read(in, "near", nearPlane);
     JsonHelpers::Read(in, "far", farPlane);
+    JsonHelpers::Read(in, "frustumCulling", frustumCulling);
+    JsonHelpers::Read(in, "orthographic", orthographic);
+    JsonHelpers::Read(in, "orthoSize", orthoSize);
+    JsonHelpers::Read(in, "targetDisplay", targetDisplay);
     fov = std::clamp(fov, 1.0f, 179.0f);
     nearPlane = std::max(nearPlane, 0.001f);
     farPlane = std::max(farPlane, nearPlane + 0.01f);
+    orthoSize = std::max(orthoSize, 0.001f);
+    targetDisplay = std::clamp(targetDisplay, 0, MAX_DISPLAYS - 1);
     transform = owner ? owner->GetComponent<TransformComponent>() : nullptr;
 }
 
@@ -353,13 +366,18 @@ glm::mat4 CameraComponent::GetProjectionMatrix(float aspectRatio) const
     const float safeNear = std::max(nearPlane, 0.001f);
     const float safeFar = std::max(farPlane, safeNear + 0.01f);
 
-    if (orthographic && IsEditorCamera())
+    if (orthographic)
     {
-        // Mismo alto visible que la perspectiva a la distancia del pivote (al alternar, el encuadre casi no cambia).
-        // Los planos van por delante y por detrás de la cámara: nada se recorta al acercarse
-        const float halfHeight = std::max(GetHalfHeightAtPivot(), 0.001f);
-        const float halfWidth = halfHeight * safeAspect;
-        return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -safeFar, safeFar);
+        if (IsEditorCamera())
+        {
+            // Mismo alto visible que la perspectiva a la distancia del pivote (al alternar, el encuadre casi no cambia).
+            // Los planos van por delante y por detrás de la cámara: nada se recorta al acercarse
+            const float halfHeight = std::max(GetHalfHeightAtPivot(), 0.001f);
+            const float halfWidth = halfHeight * safeAspect;
+            return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -safeFar, safeFar);
+        }
+        const float halfHeight = std::max(orthoSize, 0.001f);
+        return glm::ortho(-halfHeight * safeAspect, halfHeight * safeAspect, -halfHeight, halfHeight, safeNear, safeFar);
     }
     return glm::perspective(glm::radians(std::clamp(fov, 1.0f, 179.0f)), safeAspect, safeNear, safeFar);
 }
