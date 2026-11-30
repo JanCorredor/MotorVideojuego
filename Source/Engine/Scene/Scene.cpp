@@ -56,8 +56,6 @@ bool Scene::Start()
 
 	auto camComp = std::make_unique<CameraComponent>(editorCameraObj.get());
 	editorCameraObj->AddComponent(std::move(camComp));
-
-	mainCameraPtr = editorCameraObj.get();
 	LOG("[Scene] Instanciada 'EditorCamera' interna en posición (0.0, 1.0, 5.0)");
 
 	// Instance Game Camera (Main Camera para la ventana Game)
@@ -143,7 +141,6 @@ bool Scene::CleanUp()
 	octree.Clear();
 	isLoadingOrInitializing = true;
 	ClearScene();
-	mainCameraPtr = nullptr;
 	editorCameraObj.reset();
 	return true;
 }
@@ -360,10 +357,9 @@ void Scene::DestroyGameObject(GameObject* target)
 		RemoveFromSelection(obj);
 	}
 
-	// Si la cámara principal estuviera en el subárbol, desvincularla para no dejar puntero colgante
+	// Si la cámara de juego estuviera en el subárbol, desvincularla para no dejar puntero colgante
 	for (GameObject* obj : toDestroy)
 	{
-		if (mainCameraPtr == obj) mainCameraPtr = nullptr;
 		if (gameCameraPtr == obj) gameCameraPtr = nullptr;
 	}
 

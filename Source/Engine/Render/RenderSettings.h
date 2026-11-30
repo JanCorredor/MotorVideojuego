@@ -11,13 +11,6 @@ enum class NormalsMode
 	Both
 };
 
-// Estructura de partición espacial activa para Frustum Culling y Mouse Picking (Raycast)
-enum class SpacePartitionMode
-{
-	None = 0,
-	Octree
-};
-
 // Única fuente de verdad de las opciones de render. El Editor las edita a través de
 // Render::SetSettings(); nadie más guarda copias persistentes de estos valores.
 struct RenderSettings
@@ -39,10 +32,9 @@ struct RenderSettings
 	bool showGrid = true;
 	bool showAxis = true;
 
-	// Space Partitioning (Octree), AABB & Frustum Culling
+	// Frustum Culling (el Octree se activa en Scene) y volúmenes de depuración
 	bool frustumCulling = true;
 	bool cullFromGameCameraInScene = false;
-	SpacePartitionMode partitionMode = SpacePartitionMode::Octree;
 	bool drawAABB = false;
 	bool drawOctree = false;
 	bool drawFrustum = false;

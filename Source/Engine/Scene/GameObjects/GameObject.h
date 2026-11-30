@@ -98,6 +98,8 @@ public:
 
 	bool HasWorldAABB() const;
 	AABB GetWorldAABB() const;
+	// Mallas activas del objeto y de sus hijos activos (inválida si no hay ninguna)
+	AABB GetHierarchyAABB() const;
 
 	glm::mat4 GetWorldMatrix() const;
 	void InvalidateWorldTransform();

@@ -474,6 +474,17 @@ AABB GameObject::GetWorldAABB() const
     return AABB(pos - glm::vec3(0.1f), pos + glm::vec3(0.1f));
 }
 
+AABB GameObject::GetHierarchyAABB() const
+{
+    AABB result;
+    if (HasWorldAABB()) result = GetWorldAABB();
+    for (const GameObject* child : children)
+    {
+        if (child->IsActive()) result.Enclose(child->GetHierarchyAABB());
+    }
+    return result;
+}
+
 glm::mat4 GameObject::GetWorldMatrix() const
 {
     if (const TransformComponent* t = GetComponent<TransformComponent>())

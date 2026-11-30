@@ -25,7 +25,6 @@
 
 #include <algorithm>
 #include <stack>
-#include <unordered_set>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
@@ -658,118 +657,70 @@ void Render::BindDefaultFramebuffer()
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 }
 
-void Render::CollectVisibleRenderItems(Scene* scene, const glm::mat4& cullViewProj, const glm::vec3& cameraPos,
-	std::vector<RenderItem>& opaqueItems, std::vector<RenderItem>& transparentItems, CullingStats* outStats)
+CullingStats Render::CollectVisibleObjects(const glm::mat4& cullViewProj, bool frustumCulling)
 {
+	visibleObjects.clear();
+	CullingStats stats;
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (!scene) return stats;
+
+	if (frustumCulling)
+	{
+		scene->CollectVisible(Frustum(cullViewProj), visibleObjects, &stats);
+	}
+	else
+	{
+		scene->CollectRenderables(visibleObjects);
+		stats.totalMeshObjects = stats.visibleObjects = static_cast<int>(visibleObjects.size());
+	}
+	return stats;
+}
+
+void Render::DrawObjects(const std::vector<GameObject*>& objects, const glm::vec3& cameraPosition)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
 	opaqueItems.clear();
 	transparentItems.clear();
-
-	CullingStats stats{};
-	if (!scene || !scene->GetRoot())
+	for (GameObject* go : objects)
 	{
-		if (outStats) *outStats = stats;
-		return;
-	}
-
-	const bool useFrustumCulling = settings.frustumCulling;
-	Frustum frustum;
-	std::unordered_set<GameObject*> visibleStaticSet;
-	bool useTreeForStatic = false;
-
-	if (useFrustumCulling)
-	{
-		frustum.Set(cullViewProj);
-
-		if (settings.partitionMode == SpacePartitionMode::Octree)
+		const glm::mat4 worldMatrix = go->GetWorldMatrix();
+		MaterialComponent* mat = go->GetComponent<MaterialComponent>();
+		if (mat && mat->IsActive() && mat->HasTransparentAlpha())
 		{
-			std::vector<GameObject*> treeResults;
-			OctreeQueryStats query;
-			scene->GetOctree().CollectVisible(frustum, treeResults, &query);
-			stats.treeNodesVisited = query.nodesVisited;
-			stats.treeObjectsTested = query.objectsTested;
-			visibleStaticSet.insert(treeResults.begin(), treeResults.end());
-			useTreeForStatic = true;
+			const glm::vec3 toCamera = cameraPosition - glm::vec3(worldMatrix[3]);
+			transparentItems.push_back({ go, worldMatrix, glm::dot(toCamera, toCamera) });
+		}
+		else
+		{
+			opaqueItems.push_back({ go, worldMatrix, 0.0f });
 		}
 	}
 
-	struct TraversalNode
+	// Transparentes de más lejano a más cercano (Back-to-Front)
+	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
+		return a.distanceSq > b.distanceSq;
+		});
+
+	// Opacos: escriben en el Depth Buffer
+	glDepthMask(GL_TRUE);
+	for (const RenderItem& item : opaqueItems)
 	{
-		GameObject* go;
-		glm::mat4 parentMatrix;
-	};
-
-	std::stack<TraversalNode> stack;
-	stack.push({ scene->GetRoot(), glm::mat4(1.0f) });
-
-	while (!stack.empty())
-	{
-		TraversalNode current = stack.top();
-		stack.pop();
-
-		GameObject* go = current.go;
-		if (!go || !go->IsActive()) continue;
-
-		glm::mat4 globalMatrix = current.parentMatrix;
-		if (TransformComponent* t = go->GetComponent<TransformComponent>())
-		{
-			globalMatrix = current.parentMatrix * t->GetLocalModelMatrix();
-		}
-
-		MeshComponent* meshComp = go->GetComponent<MeshComponent>();
-		if (meshComp && meshComp->IsActive() && meshComp->GetPrimitive())
-		{
-			stats.totalMeshObjects++;
-			bool isVisible = true;
-
-			if (useFrustumCulling)
-			{
-				if (useTreeForStatic && go->IsStatic())
-				{
-					isVisible = (visibleStaticSet.find(go) != visibleStaticSet.end());
-				}
-				else
-				{
-					const Primitive* prim = meshComp->GetPrimitive();
-					AABB worldBox = AABB::FromTransformedLocalBox(prim->GetBoundsMin(), prim->GetBoundsMax(), globalMatrix);
-					isVisible = frustum.IsVisible(worldBox);
-				}
-			}
-
-			if (isVisible)
-			{
-				stats.visibleObjects++;
-				MaterialComponent* mat = go->GetComponent<MaterialComponent>();
-				bool isTransparent = (mat && mat->IsActive()) ? mat->HasTransparentAlpha() : false;
-
-				glm::vec3 objPos = glm::vec3(globalMatrix[3]);
-				float dist = glm::length(cameraPos - objPos);
-
-				if (isTransparent)
-				{
-					transparentItems.push_back({ go, globalMatrix, dist });
-				}
-				else
-				{
-					opaqueItems.push_back({ go, globalMatrix, dist });
-				}
-			}
-			else
-			{
-				stats.culledObjects++;
-			}
-		}
-
-		const std::vector<GameObject*>& children = go->GetChildren();
-		for (size_t i = children.size(); i > 0; --i)
-		{
-			stack.push({ children[i - 1], globalMatrix });
-		}
+		DrawSingleGameObject(item.go, item.modelMatrix);
 	}
 
-	if (outStats)
+	// Transparentes: blending y sin escribir profundidad
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glDepthMask(GL_FALSE);
+	for (const RenderItem& item : transparentItems)
 	{
-		*outStats = stats;
+		DrawSingleGameObject(item.go, item.modelMatrix);
 	}
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
 }
 
 void Render::RenderScene()
@@ -807,7 +758,7 @@ void Render::RenderScene()
 	glUseProgram(shaderProgram);
 
 	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* cameraObj = scene ? scene->GetMainCameraObject() : nullptr;
+	GameObject* cameraObj = scene ? scene->GetEditorCameraObject() : nullptr;
 	CameraComponent* camera = cameraObj ? cameraObj->GetComponent<CameraComponent>() : nullptr;
 
 	glm::mat4 view = glm::mat4(1.0f);
@@ -829,11 +780,8 @@ void Render::RenderScene()
 	glUniform1i(u.texture, 0);
 
 	// -------------------------------------------------------------------------
-	// Recolección y Clasificación (Opacos vs Transparentes) con Frustum Culling
+	// Frustum culling (con la Main Camera si se pide) y dibujo
 	// -------------------------------------------------------------------------
-	std::vector<RenderItem> opaqueItems;
-	std::vector<RenderItem> transparentItems;
-
 	glm::mat4 cullViewProj = projection * view;
 	if (settings.cullFromGameCameraInScene && scene)
 	{
@@ -846,40 +794,8 @@ void Render::RenderScene()
 		}
 	}
 
-	CollectVisibleRenderItems(scene, cullViewProj, cameraPos, opaqueItems, transparentItems, &lastCullingStats);
-
-	// Ordenar transparentes de más lejano a más cercano (Back-to-Front)
-	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
-		return a.distanceToCamera > b.distanceToCamera;
-		});
-
-	// -------------------------------------------------------------------------
-	// Objetos Opacos (Escriben en Depth Buffer)
-	// -------------------------------------------------------------------------
-	glDepthMask(GL_TRUE);
-	for (const RenderItem& item : opaqueItems) 
-	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-
-	// -------------------------------------------------------------------------
-	// Objetos Transparentes
-	// -------------------------------------------------------------------------
-	// Mantenemos glDepthMask(GL_TRUE) si queremos que escriban su profundidad
-	// para que queden registrados en el Z-Buffer Visualizer y el Stencil del Outline
-	
-	// Blending para transparencias
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-	glDepthMask(GL_FALSE);
-	for (const RenderItem& item : transparentItems) {
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-	glDepthMask(GL_TRUE); // Restaurar la máscara por defecto
-
-	// Blending para transparencias
-	glDisable(GL_BLEND);
+	lastCullingStats = CollectVisibleObjects(cullViewProj, settings.frustumCulling);
+	DrawObjects(visibleObjects, cameraPos);
 
 	// -------------------------------------------------------------------------
 	// PASE DE LINEARIZACIÓN DEL Z-BUFFER (Para ImGui)
@@ -1496,35 +1412,14 @@ void Render::RenderGame()
 	glUniform1i(u.lighting, settings.lighting ? 1 : 0);
 	glUniform1i(u.texture, 0);
 
-	std::vector<RenderItem> opaqueItems;
-	std::vector<RenderItem> transparentItems;
-
-	CollectVisibleRenderItems(scene, projection * view, cameraPos, opaqueItems, transparentItems,
-		!viewportVisible ? &lastCullingStats : nullptr);
-
-	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
-		return a.distanceToCamera > b.distanceToCamera;
-		});
+	const CullingStats gameStats = CollectVisibleObjects(projection * view, settings.frustumCulling);
+	if (!viewportVisible) lastCullingStats = gameStats;
 
 	// Desactivamos temporalmente el highlight de selección para no ensuciar el stencil en la vista Game
 	bool prevHighlight = settings.highlightSelection;
 	settings.highlightSelection = false;
 
-	glDepthMask(GL_TRUE);
-	for (const RenderItem& item : opaqueItems)
-	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glDepthMask(GL_FALSE);
-	for (const RenderItem& item : transparentItems)
-	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-	glDepthMask(GL_TRUE);
-	glDisable(GL_BLEND);
+	DrawObjects(visibleObjects, cameraPos);
 
 	settings.highlightSelection = prevHighlight;
 

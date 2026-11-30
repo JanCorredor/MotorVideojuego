@@ -44,7 +44,7 @@ namespace
 	}
 
 	// Cámara del editor y selección: van en Library/ (de cada usuario) y no en el .scene, que se sube al repo
-	constexpr int EDITOR_STATE_VERSION = 1;
+	constexpr int EDITOR_STATE_VERSION = 2; // 2: cámara del editor como pivote + distancia ("editorView")
 
 	// "Assets/Scenes/A.scene" -> "Library/EditorState/Assets/Scenes/A.scene.json"; "" si la escena está fuera de Assets
 	std::string EditorStatePath(const std::string& scenePath)
@@ -143,11 +143,11 @@ bool Scene::Save(const std::string& filePath) const
 		state["version"] = EDITOR_STATE_VERSION;
 		state["selected"] = selected ? (uint64_t)selected->GetUUID() : 0; // el activo
 		state["selection"] = GetSelectionUIDs();
-		if (editorCameraObj)
+		if (const CameraComponent* editorCamera = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
 		{
-			nlohmann::json editorCamera = nlohmann::json::object();
-			editorCameraObj->Save(editorCamera);
-			state["editorCamera"] = std::move(editorCamera);
+			nlohmann::json view = nlohmann::json::object();
+			editorCamera->SaveEditorView(view);
+			state["editorView"] = std::move(view);
 		}
 		FileSystem::WriteText(statePath, state.dump(1, '\t', false, nlohmann::json::error_handler_t::replace));
 	}
@@ -224,11 +224,12 @@ bool Scene::LoadFromJson(const nlohmann::json& root, const std::string& sourceNa
 	// Limpiar escena actual antes de reconstruir
 	ClearScene();
 
-	const auto editorCamIt = editorState.find("editorCamera");
-	if (editorCamIt != editorState.end() && editorCamIt->is_object() && editorCameraObj)
+	// La versión 1 guardaba la cámara entera ("editorCamera"): se ignora y la cámara se queda donde estaba
+	const auto editorViewIt = editorState.find("editorView");
+	CameraComponent* editorCamera = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr;
+	if (editorViewIt != editorState.end() && editorViewIt->is_object() && editorCamera)
 	{
-		editorCameraObj->Load(*editorCamIt);
-		mainCameraPtr = editorCameraObj.get();
+		editorCamera->LoadEditorView(*editorViewIt);
 	}
 
 	// El mapa de UID de la escena sirve para colgar cada hijo de su padre (en preorden ya está creado)

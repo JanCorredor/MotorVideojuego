@@ -2,22 +2,13 @@
 
 #include "../Module.h"
 #include "RenderSettings.h"
+#include "../Scene/Octree.h"
 
 #include "SDL3/SDL.h"
 #include <glm/glm.hpp>
 #include <vector>
 
 class GameObject;
-class Scene;
-
-struct CullingStats
-{
-	int totalMeshObjects = 0;
-	int visibleObjects = 0;
-	int culledObjects = 0;
-	int treeNodesVisited = 0;
-	int treeObjectsTested = 0; // objetos Static del árbol probados uno a uno (el resto se resolvió por nodo)
-};
 
 class Render : public Module
 {
@@ -81,8 +72,13 @@ private:
 	{
 		GameObject* go = nullptr;
 		glm::mat4 modelMatrix = glm::mat4(1.0f);
-		float distanceToCamera = 0.0f;
+		float distanceSq = 0.0f; // a la cámara; solo para ordenar los transparentes
 	};
+
+	// Listas de dibujo reutilizadas entre frames (sin reservas por frame)
+	std::vector<GameObject*> visibleObjects;
+	std::vector<RenderItem> opaqueItems;
+	std::vector<RenderItem> transparentItems;
 
 	RenderSettings settings;
 	CullingStats lastCullingStats;
@@ -175,8 +171,10 @@ private:
 	void RenderGame();
 	void BindDefaultFramebuffer();
 
-	void CollectVisibleRenderItems(Scene* scene, const glm::mat4& cullViewProj, const glm::vec3& cameraPos,
-		std::vector<RenderItem>& opaqueItems, std::vector<RenderItem>& transparentItems, CullingStats* outStats);
+	// Rellena visibleObjects (con o sin frustum culling) y devuelve el coste de la consulta
+	CullingStats CollectVisibleObjects(const glm::mat4& cullViewProj, bool frustumCulling);
+	// Opacos primero y después los transparentes, de lejos a cerca
+	void DrawObjects(const std::vector<GameObject*>& objects, const glm::vec3& cameraPosition);
 
 	void DrawSingleGameObject(GameObject* go, const glm::mat4& parentMatrix);
 	void DrawDebug(const glm::mat4& view, const glm::mat4& projection);
