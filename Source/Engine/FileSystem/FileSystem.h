@@ -17,6 +17,10 @@ namespace FileSystem
 	constexpr const char* LIBRARY_MESHES_DIR = "Library/Meshes";
 	constexpr const char* LIBRARY_TEXTURES_DIR = "Library/Textures";
 	constexpr const char* LIBRARY_MODELS_DIR = "Library/Models";
+	constexpr const char* EDITOR_STATE_DIR = "Library/EditorState"; // estado del editor por usuario (no va al repo)
+
+	// Recursos del motor (fuentes del editor): carpeta junto al exe, no del proyecto
+	constexpr const char* ENGINE_RESOURCES_DIR = "EditorResources";
 
 	// Extensiones propias del motor
 	constexpr const char* META_EXTENSION = ".meta";
@@ -30,6 +34,11 @@ namespace FileSystem
 
 	// Raíz tal y como se usa para abrir ficheros ("..", "." o absoluta)
 	const std::string& GetProjectRoot();
+
+	// Carpeta del ejecutable (UTF-8, con '/' final) y EditorResources/ (junto al exe o en sus padres; "" si no está).
+	// No necesitan Init()
+	std::string GetExecutableDir();
+	const std::string& GetEngineResourcesDir();
 
 	// "Assets/x.png" -> ruta que se puede abrir desde el directorio de trabajo
 	std::string ToDiskPath(const std::string& projectPath);

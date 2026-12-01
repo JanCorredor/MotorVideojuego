@@ -565,6 +565,7 @@ void Scene::NewScene()
 {
 	isLoadingOrInitializing = true;
 	ClearScene();
+	++sceneLoadVersion;
 
 	// Instanciar Main Camera por defecto en la nueva escena
 	auto gameCamObj = std::make_unique<GameObject>("Main Camera");

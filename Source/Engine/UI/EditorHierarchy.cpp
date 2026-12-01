@@ -1,0 +1,646 @@
+// Ventana Hierarchy del editor
+#include "ModuleUI.h"
+#include "EditorIcons.h"
+#include "EditorDragDrop.h"
+#include "EditorWidgets.h"
+#include "../Engine.h"
+#include "../Render/Primitives/GeometryGenerator.h"
+#include "../Scene/Scene.h"
+#include "../Scene/GameObjects/GameObject.h"
+#include "../Scene/GameObjects/Components/MeshComponent.h"
+#include "../Scene/GameObjects/Components/CameraComponent.h"
+#include "../FileSystem/FileSystem.h"
+#include "../ResourceManagement/Importers/ImporterManager.h"
+#include "../../Utils/Log.h"
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <string>
+#include <stack>
+#include <vector>
+
+#ifdef _DEBUG
+	#include <tracy/Tracy.hpp>
+#endif
+
+using EditorDragDrop::ComponentDragPayload;
+using EditorWidgets::GetComponentTypeName;
+using EditorWidgets::FlatButton;
+using EditorWidgets::IconTooltip;
+
+namespace
+{
+	// Icono según lo que es el objeto: cámara, grupo o modelo (sin malla y con hijos), vacío o malla
+	void GetObjectIcon(const GameObject* node, const char*& icon, ImVec4& color)
+	{
+		icon = ICON_FA_CUBE;
+		color = ImVec4(0.75f, 0.75f, 0.75f, 1.0f);
+		if (node->GetComponent<CameraComponent>() != nullptr)
+		{
+			icon = ICON_FA_VIDEO;
+			color = EditorPalette::ICON_CAMERA;
+		}
+		else if (node->GetComponent<MeshComponent>() == nullptr && !node->GetChildren().empty())
+		{
+			icon = ICON_FA_CUBES;
+			color = ImVec4(0.55f, 0.75f, 0.95f, 1.0f);
+		}
+		else if (node->GetComponent<MeshComponent>() == nullptr)
+		{
+			color = ImVec4(0.60f, 0.60f, 0.60f, 1.0f);
+		}
+	}
+}
+
+void ModuleUI::DrawHierarchyPanel()
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	if (!showHierarchy) return;
+
+	if (ImGui::Begin(EditorWindows::HIERARCHY, &showHierarchy))
+	{
+		if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+		{
+			sceneOrHierarchyFocused = true;
+			hierarchyFocused = true;
+		}
+
+		Scene* scene = Engine::GetInstance().scene.get();
+		GameObject* selected = scene ? scene->GetSelected() : nullptr;
+
+		// Barra: crear (+) y buscador
+		if (FlatButton(ICON_FA_PLUS " " ICON_FA_CARET_DOWN "##HierarchyCreate")) ImGui::OpenPopup("HierarchyCreatePopup");
+		IconTooltip("Crear un GameObject");
+		if (ImGui::BeginPopup("HierarchyCreatePopup"))
+		{
+			DrawCreateMenuItems(nullptr);
+			ImGui::EndPopup();
+		}
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Buscar", hierarchySearch, sizeof(hierarchySearch));
+		ImGui::Separator();
+		const std::string searchLower = FileSystem::ToLower(hierarchySearch);
+
+		if (scene)
+		{
+			// Shift + clic usa el orden de filas del frame anterior (el actual aún se está dibujando)
+			previousHierarchyRows.swap(hierarchyRows);
+			hierarchyRows.clear();
+
+			const uint64_t currentSelectionRev = scene->GetSelectionRevision();
+			if (currentSelectionRev != lastHierarchySelectionRevision)
+			{
+				lastHierarchySelectionRevision = currentSelectionRev;
+				expandToSelectedInHierarchy = (selected != nullptr);
+				scrollToSelectedInHierarchy = (selected != nullptr);
+			}
+
+			GameObject* root = scene->GetRoot();
+			if (root && !searchLower.empty())
+			{
+				// Búsqueda: lista plana (en orden de la jerarquía) con los objetos cuyo nombre contiene el texto
+				std::stack<GameObject*> pending;
+				const std::vector<GameObject*>& top = root->GetChildren();
+				for (size_t i = top.size(); i > 0; --i) pending.push(top[i - 1]);
+				while (!pending.empty())
+				{
+					GameObject* node = pending.top();
+					pending.pop();
+					if (!node) continue;
+					if (FileSystem::ToLower(node->GetName()).find(searchLower) != std::string::npos) DrawHierarchyNode(node, selected, false);
+					const std::vector<GameObject*>& children = node->GetChildren();
+					for (size_t i = children.size(); i > 0; --i) pending.push(children[i - 1]);
+				}
+			}
+			else if (root)
+			{
+				struct HierarchyStackItem
+				{
+					GameObject* node;
+					bool isTreePopMarker;
+				};
+
+				std::stack<HierarchyStackItem> stack;
+				const std::vector<GameObject*> rootChildren = root->GetChildren();
+				for (size_t i = rootChildren.size(); i > 0; --i)
+				{
+					GameObject* child = rootChildren[i - 1];
+					if (child && child->GetParent() == root)
+					{
+						stack.push({ child, false });
+					}
+				}
+
+				while (!stack.empty())
+				{
+					HierarchyStackItem item = stack.top();
+					stack.pop();
+
+					if (item.isTreePopMarker)
+					{
+						ImGui::TreePop();
+						continue;
+					}
+
+					GameObject* node = item.node;
+					if (!node) continue;
+
+					const std::vector<GameObject*> children = node->GetChildren();
+					const bool hasChildren = !children.empty();
+
+					bool nodeOpen = DrawHierarchyNode(node, selected, hasChildren);
+					if (nodeOpen && hasChildren)
+					{
+						stack.push({ nullptr, true });
+						for (size_t i = children.size(); i > 0; --i)
+						{
+							GameObject* child = children[i - 1];
+							if (child && child->GetParent() == node)
+							{
+								stack.push({ child, false });
+							}
+						}
+					}
+				}
+			}
+
+			expandToSelectedInHierarchy = false;
+			scrollToSelectedInHierarchy = false;
+		}
+
+		// Zona vacía inferior: soltar aquí reemparenta al nodo raíz de la escena
+		ImVec2 avail = ImGui::GetContentRegionAvail();
+		{
+			ImGui::InvisibleButton("##HierarchyEmpty", ImVec2(std::max(avail.x, 1.0f), std::max(avail.y, 40.0f)));
+			if (scene && ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift)
+			{
+				scene->ClearSelection();
+				renamingUID = 0;
+			}
+			if (ImGui::BeginPopupContextItem("HierarchyEmptyContext"))
+			{
+				DrawCreateMenuItems(nullptr);
+				ImGui::EndPopup();
+			}
+			if (ImGui::BeginDragDropTarget())
+			{
+				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT"))
+				{
+					GameObject* droppedNode = *(GameObject**)payload->Data;
+					if (droppedNode && scene)
+					{
+						undo.RecordSnapshot("Quitar padre");
+						droppedNode->SetParent(scene->GetRoot());
+					}
+				}
+				if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
+				{
+					const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(modelPayload->Data, modelPayload->DataSize);
+					if (scene)
+					{
+						undo.RecordSnapshot("Instanciar modelo");
+						if (GameObject* instance = scene->InstantiateModel(asset.uid)) scene->Select(instance);
+					}
+				}
+				ImGui::EndDragDropTarget();
+			}
+		}
+
+		HandleHierarchyKeyboard();
+	}
+	ImGui::End();
+}
+
+bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	if (!node) return false;
+
+	Scene* currentScene = Engine::GetInstance().scene.get();
+	hierarchyRows.push_back((uint64_t)node->GetUUID());
+
+	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
+	if (currentScene && currentScene->IsSelected(node))
+	{
+		flags |= ImGuiTreeNodeFlags_Selected;
+	}
+
+	if (!hasChildren)
+	{
+		flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+	}
+
+	// Si el objeto seleccionado es descendiente de este nodo (hijo, nieto, etc.), desplegar automáticamente esta rama
+	if (expandToSelectedInHierarchy && selected != nullptr && hasChildren && selected->IsDescendantOf(node))
+	{
+		ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+	}
+
+	// La fila se crea sin texto y el icono + nombre se pintan encima (el último item sigue siendo la fila)
+	const uint64_t uid = (uint64_t)node->GetUUID();
+	const auto pendingOpen = pendingOpenState.find(uid);
+	if (pendingOpen != pendingOpenState.end())
+	{
+		if (hasChildren) ImGui::SetNextItemOpen(pendingOpen->second, ImGuiCond_Always);
+		pendingOpenState.erase(pendingOpen);
+	}
+	const ImVec2 rowPos = ImGui::GetCursorScreenPos();
+	bool nodeOpen = ImGui::TreeNodeEx((void*)node, flags, "%s", "");
+	if (nodeOpen && hasChildren) openHierarchyNodes.insert(uid);
+	else openHierarchyNodes.erase(uid);
+	const bool renaming = (renamingUID == uid);
+
+	const char* icon = ICON_FA_CUBE;
+	ImVec4 iconColor;
+	GetObjectIcon(node, icon, iconColor);
+	ImVec4 nameColor = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+	if (!node->IsActive())
+	{
+		nameColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+		iconColor = ImVec4(iconColor.x * 0.6f, iconColor.y * 0.6f, iconColor.z * 0.6f, 1.0f);
+	}
+	const ImVec2 labelPos(rowPos.x + ImGui::GetTreeNodeToLabelSpacing(), rowPos.y + ImGui::GetStyle().FramePadding.y);
+	EditorIcons::DrawIconLabel(labelPos, icon, iconColor, renaming ? "" : node->GetName().c_str(), nameColor);
+
+	// Si acabamos de seleccionar este objeto (por ejemplo haciendo clic en él en la vista 3D Scene), asegurar que sea visible en Hierarchy
+	if (scrollToSelectedInHierarchy && selected == node)
+	{
+		if (!ImGui::IsItemVisible())
+		{
+			ImGui::SetScrollHereY(0.5f);
+		}
+		scrollToSelectedInHierarchy = false;
+	}
+
+	// 1. Selección con clic izquierdo (si no se ha pulsado únicamente la flecha para plegar/desplegar)
+	if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+	{
+		if (Engine::GetInstance().scene)
+		{
+			HierarchyRowClicked(node);
+			lastHierarchySelectionRevision = Engine::GetInstance().scene->GetSelectionRevision();
+			expandToSelectedInHierarchy = false;
+			scrollToSelectedInHierarchy = false;
+		}
+		if (renamingUID != 0 && renamingUID != uid) renamingUID = 0;
+	}
+	// Doble clic: encuadrar en la vista Scene (desplegar es la flecha)
+	if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+	{
+		if (Scene* scene = Engine::GetInstance().scene.get())
+		{
+			if (!scene->IsSelected(node)) scene->Select(node);
+			GameObject* cameraObject = scene->GetEditorCameraObject();
+			if (CameraComponent* camera = cameraObject ? cameraObject->GetComponent<CameraComponent>() : nullptr) camera->FrameSelection();
+		}
+	}
+
+	// 2. Drag & Drop: Origen de arrastre
+	if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+	{
+		ImGui::SetDragDropPayload("HIERARCHY_GAMEOBJECT", &node, sizeof(GameObject*));
+		ImGui::Text("Mover '%s'", node->GetName().c_str());
+		ImGui::EndDragDropSource();
+	}
+
+	// 3. Drag & Drop: Destino de soltado (reemparentar, reordenar entre hermanos o copiar componente)
+	if (ImGui::BeginDragDropTarget())
+	{
+		// Cuarto superior / inferior de la fila = antes / después de 'node'; centro = hijo de 'node'.
+		// Abajo de un nodo desplegado con hijos se trata como centro, para no confundirlo con su primer hijo.
+		const ImVec2 rowMin = ImGui::GetItemRectMin();
+		const ImVec2 rowMax = ImGui::GetItemRectMax();
+		const float rowHeight = rowMax.y - rowMin.y;
+		const float mouseY = ImGui::GetMousePos().y;
+		int dropZone = 0;
+		if (hierarchySearch[0] != '\0') dropZone = 0; // en la lista plana de búsqueda solo se puede hacer hijo
+		else if (mouseY < rowMin.y + rowHeight * 0.25f) dropZone = -1;
+		else if (mouseY > rowMax.y - rowHeight * 0.25f && !(nodeOpen && hasChildren)) dropZone = 1;
+
+		ImGuiDragDropFlags dropFlags = ImGuiDragDropFlags_AcceptBeforeDelivery;
+		if (dropZone != 0) dropFlags |= ImGuiDragDropFlags_AcceptNoDrawDefaultRect;
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT", dropFlags))
+		{
+			GameObject* droppedNode = *(GameObject**)payload->Data;
+			const bool validDrop = droppedNode && droppedNode != node && !node->IsDescendantOf(droppedNode);
+
+			if (validDrop && dropZone != 0)
+			{
+				const float lineY = (dropZone < 0) ? rowMin.y : rowMax.y;
+				ImGui::GetWindowDrawList()->AddLine(ImVec2(rowMin.x, lineY), ImVec2(rowMax.x, lineY), ImGui::GetColorU32(ImGuiCol_DragDropTarget), 2.0f);
+			}
+
+			if (validDrop && payload->IsDelivery())
+			{
+				undo.RecordSnapshot(dropZone == 0 ? "Reparentar" : "Reordenar");
+				if (dropZone == 0)
+				{
+					droppedNode->SetParent(node);
+				}
+				else if (droppedNode->SetParent(node->GetParent()))
+				{
+					// Al sacarlo de su posición, los hermanos que tenía detrás suben un puesto
+					const int droppedIndex = droppedNode->GetSiblingIndex();
+					int insertIndex = node->GetSiblingIndex() + (dropZone > 0 ? 1 : 0);
+					if (droppedIndex < insertIndex) insertIndex -= 1;
+					droppedNode->SetSiblingIndex(insertIndex);
+				}
+			}
+		}
+		if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(modelPayload->Data, modelPayload->DataSize);
+			if (Scene* scene = Engine::GetInstance().scene.get())
+			{
+				undo.RecordSnapshot("Instanciar modelo");
+				GameObject* parent = (dropZone == 0) ? node : node->GetParent();
+				if (GameObject* instance = scene->InstantiateModel(asset.uid, parent)) scene->Select(instance);
+			}
+		}
+		if (const ImGuiPayload* texturePayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_TEXTURE))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(texturePayload->Data, texturePayload->DataSize);
+			undo.RecordSnapshot("Asignar textura");
+			if (ImporterManager::AssignTextureToHierarchy(asset.uid, node))
+			{
+				if (Scene* scene = Engine::GetInstance().scene.get()) scene->MarkSceneDirty();
+			}
+		}
+		if (const ImGuiPayload* compPayload = ImGui::AcceptDragDropPayload("INSPECTOR_COMPONENT"))
+		{
+			const ComponentDragPayload* data = static_cast<const ComponentDragPayload*>(compPayload->Data);
+			if (data && data->sourceObject)
+			{
+				const Component* srcComp = data->sourceObject->GetComponentByType(data->type);
+				if (srcComp)
+				{
+					undo.RecordSnapshot("Copiar componente");
+					node->AddComponent(srcComp->Clone(node));
+					LOG("[UI] Componente '%s' copiado a '%s'", GetComponentTypeName(data->type), node->GetName().c_str());
+				}
+			}
+		}
+		ImGui::EndDragDropTarget();
+	}
+
+	// 4. Menú contextual con clic derecho
+	if (ImGui::BeginPopupContextItem())
+	{
+		Scene* scene = Engine::GetInstance().scene.get();
+
+		if (ImGui::MenuItem("Rename", "F2")) BeginRename(node);
+		ImGui::Separator();
+		if (ImGui::MenuItem("Create Empty Child"))
+		{
+			if (scene)
+			{
+				undo.RecordSnapshot("Crear Empty");
+				GameObject* child = scene->CreateEmptyGameObject(node);
+				scene->SetSelected(child);
+			}
+		}
+		// Click Izquierdo en un objeto
+		if (ImGui::BeginMenu("Create Primitive Child"))
+		{
+			const PrimitiveType types[] = {
+				PrimitiveType::Cube,
+				PrimitiveType::Sphere,
+				PrimitiveType::Plane,
+				PrimitiveType::Cylinder,
+				PrimitiveType::Pyramid
+			};
+			for (PrimitiveType type : types)
+			{
+				if (ImGui::MenuItem(GeometryGenerator::GetName(type)))
+				{
+					if (scene)
+					{
+						undo.RecordSnapshot(std::string("Crear ") + GeometryGenerator::GetName(type));
+						GameObject* child = scene->CreatePrimitive(type, node);
+						scene->SetSelected(child);
+					}
+				}
+			}
+			ImGui::EndMenu();
+		}
+
+		// Sobre un objeto seleccionado actúan sobre toda la selección; si no, solo sobre él
+		if (ImGui::MenuItem("Duplicate", "Ctrl+D"))
+		{
+			if (scene)
+			{
+				undo.RecordSnapshot("Duplicar");
+				if (scene->IsSelected(node)) scene->DuplicateSelection();
+				else scene->DuplicateGameObject(node);
+			}
+		}
+
+		if (copiedComponent != nullptr && ImGui::MenuItem("Paste Component"))
+		{
+			undo.RecordSnapshot("Pegar componente");
+			node->AddComponent(copiedComponent->Clone(node));
+			LOG("[UI] Componente '%s' pegado en '%s'", GetComponentTypeName(copiedComponent->GetType()), node->GetName().c_str());
+		}
+
+		ImGui::Separator();
+
+		if (ImGui::MenuItem("Delete", "Supr"))
+		{
+			if (scene)
+			{
+				undo.RecordSnapshot("Borrar");
+				if (scene->IsSelected(node)) scene->DestroySelection();
+				else scene->DestroyGameObject(node);
+			}
+		}
+
+		ImGui::EndPopup();
+	}
+
+	// Renombrar en la propia fila: Enter o perder el foco aceptan, Escape cancela
+	if (renaming)
+	{
+		const ImVec2 rowMin = ImGui::GetItemRectMin();
+		const ImVec2 rowMax = ImGui::GetItemRectMax();
+		const float fontSize = ImGui::GetFontSize();
+		const float textX = labelPos.x + (float)(int)(fontSize * 1.25f) + (float)(int)(fontSize * 0.30f) - 2.0f;
+		const ImVec2 cursorAfter = ImGui::GetCursorScreenPos();
+		ImGui::SetCursorScreenPos(ImVec2(textX, rowMin.y));
+		ImGui::SetNextItemWidth(std::max(rowMax.x - textX - 4.0f, 60.0f));
+		if (renameFocusPending)
+		{
+			ImGui::SetKeyboardFocusHere();
+			renameFocusPending = false;
+		}
+		const bool enter = ImGui::InputText("##Rename", renameBuffer, sizeof(renameBuffer), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+		const bool cancel = ImGui::IsItemActive() && ImGui::IsKeyPressed(ImGuiKey_Escape);
+		const bool deactivated = ImGui::IsItemDeactivated();
+		if (cancel)
+		{
+			renamingUID = 0;
+		}
+		else if (enter || deactivated)
+		{
+			if (renameBuffer[0] != '\0' && node->GetName() != renameBuffer)
+			{
+				undo.RecordSnapshot("Renombrar");
+				node->SetName(renameBuffer);
+			}
+			renamingUID = 0;
+		}
+		ImGui::SetCursorScreenPos(cursorAfter);
+		ImGui::Dummy(ImVec2(0.0f, 0.0f));
+	}
+
+	return nodeOpen;
+}
+
+void ModuleUI::HierarchyRowClicked(GameObject* node)
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (!scene || !node) return;
+
+	const ImGuiIO& io = ImGui::GetIO();
+	const uint64_t uid = (uint64_t)node->GetUUID();
+
+	if (io.KeyShift)
+	{
+		// Rango entre el ancla (último clic sin Shift) y esta fila; con Ctrl se suma a la selección
+		const auto anchorIt = std::find(previousHierarchyRows.begin(), previousHierarchyRows.end(), hierarchyRangeAnchorUID);
+		const auto nodeIt = std::find(previousHierarchyRows.begin(), previousHierarchyRows.end(), uid);
+		if (anchorIt != previousHierarchyRows.end() && nodeIt != previousHierarchyRows.end())
+		{
+			std::vector<GameObject*> range;
+			if (io.KeyCtrl) range = scene->GetSelection();
+			for (auto it = std::min(anchorIt, nodeIt); it <= std::max(anchorIt, nodeIt); ++it)
+			{
+				if (GameObject* object = scene->FindByUID(*it)) range.push_back(object);
+			}
+			scene->SetSelection(range, node);
+			return;
+		}
+	}
+
+	if (io.KeyCtrl) scene->ToggleSelection(node);
+	else scene->Select(node);
+	hierarchyRangeAnchorUID = uid;
+}
+
+void ModuleUI::DrawCreateMenuItems(GameObject* parent)
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene == nullptr) return;
+
+	GameObject* created = nullptr;
+	if (ImGui::MenuItem("Create Empty"))
+	{
+		undo.RecordSnapshot("Crear Empty");
+		created = scene->CreateEmptyGameObject(parent);
+	}
+	if (ImGui::MenuItem("Camera"))
+	{
+		undo.RecordSnapshot("Crear Camera");
+		created = scene->CreateCamera(parent);
+	}
+	if (ImGui::BeginMenu("3D Object"))
+	{
+		const PrimitiveType types[] = { PrimitiveType::Cube, PrimitiveType::Sphere, PrimitiveType::Plane, PrimitiveType::Cylinder, PrimitiveType::Pyramid };
+		for (PrimitiveType type : types)
+		{
+			if (ImGui::MenuItem(GeometryGenerator::GetName(type)))
+			{
+				undo.RecordSnapshot(std::string("Crear ") + GeometryGenerator::GetName(type));
+				created = scene->CreatePrimitive(type, parent);
+			}
+		}
+		ImGui::EndMenu();
+	}
+	if (created != nullptr) scene->SetSelected(created);
+}
+
+void ModuleUI::BeginRename(GameObject* object)
+{
+	if (object == nullptr) return;
+	renamingUID = (uint64_t)object->GetUUID();
+	strncpy_s(renameBuffer, sizeof(renameBuffer), object->GetName().c_str(), _TRUNCATE);
+	renameFocusPending = true;
+	showHierarchy = true;
+}
+
+// Flechas: arriba / abajo cambian de fila (Shift amplía); derecha despliega o baja al primer hijo; izquierda pliega o
+// sube al padre. F2 renombra el objeto activo
+void ModuleUI::HandleHierarchyKeyboard()
+{
+	if (!hierarchyFocused || ImGui::GetIO().WantTextInput || renamingUID != 0) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene == nullptr) return;
+
+	GameObject* active = scene->GetSelected();
+	if (active != nullptr && ImGui::IsKeyPressed(ImGuiKey_F2, false))
+	{
+		BeginRename(active);
+		return;
+	}
+
+	const std::vector<uint64_t>& rows = hierarchyRows;
+	if (rows.empty()) return;
+
+	int index = -1;
+	if (active != nullptr)
+	{
+		const uint64_t activeUID = (uint64_t)active->GetUUID();
+		for (int i = 0; i < (int)rows.size(); ++i)
+		{
+			if (rows[i] == activeUID) { index = i; break; }
+		}
+	}
+
+	const auto selectRow = [&](int row)
+	{
+		row = std::clamp(row, 0, (int)rows.size() - 1);
+		GameObject* target = scene->FindByUID(rows[row]);
+		if (target == nullptr) return;
+		if (ImGui::GetIO().KeyShift && active) scene->AddToSelection(target);
+		else
+		{
+			scene->Select(target);
+			hierarchyRangeAnchorUID = rows[row];
+		}
+	};
+
+	if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) selectRow(index < 0 ? 0 : index + 1);
+	if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) selectRow(index < 0 ? 0 : index - 1);
+	if (active == nullptr) return;
+
+	GameObject* parent = active->GetParent();
+	const bool hasParent = parent != nullptr && parent != scene->GetRoot();
+	if (!active->GetChildren().empty() && hierarchySearch[0] == '\0')
+	{
+		const uint64_t uid = (uint64_t)active->GetUUID();
+		const bool isOpen = openHierarchyNodes.count(uid) > 0;
+		if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+		{
+			if (!isOpen) pendingOpenState[uid] = true;
+			else scene->Select(active->GetChildren().front());
+		}
+		if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+		{
+			if (isOpen) pendingOpenState[uid] = false;
+			else if (hasParent) scene->Select(parent);
+		}
+	}
+	else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) && hasParent)
+	{
+		scene->Select(parent);
+	}
+}
+
