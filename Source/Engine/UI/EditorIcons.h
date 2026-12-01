@@ -55,6 +55,8 @@ namespace EditorWindows
 	constexpr const char* INSPECTOR     = ICON_FA_CIRCLE_INFO "  Inspector###Inspector";
 	constexpr const char* CONSOLE       = ICON_FA_TERMINAL "  Console###Console";
 	constexpr const char* CONFIGURATION = ICON_FA_GEAR "  Configuration###Configuration";
+	constexpr const char* ASSETS        = ICON_FA_FOLDER "  Assets###Assets";
+	constexpr const char* RESOURCES     = ICON_FA_DATABASE "  Resources###Resources";
 }
 
 namespace EditorIcons

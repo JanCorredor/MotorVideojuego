@@ -81,7 +81,19 @@ void ModuleUI::DrawInspectorPanel()
 		Scene* scene = Engine::GetInstance().scene.get();
 		GameObject* selectedGameObject = scene ? scene->GetSelected() : nullptr;
 
-		if (selectedGameObject)
+		// Al seleccionar un GameObject, el Inspector vuelve a mostrar objetos aunque hubiera un asset
+		const uint64_t selectionRevision = scene ? scene->GetSelectionRevision() : 0;
+		if (selectionRevision != inspectorSelectionRevision)
+		{
+			inspectorSelectionRevision = selectionRevision;
+			if (selectedGameObject) inspectorShowsAsset = false;
+		}
+
+		if (inspectorShowsAsset && !selectedAssetPath.empty())
+		{
+			DrawAssetInspector();
+		}
+		else if (selectedGameObject)
 		{
 			// Con varios seleccionados se edita solo el activo (el último en seleccionarse)
 			const size_t selectionCount = scene->GetSelection().size();
@@ -623,8 +635,6 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 
 void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInspect)
 {
-	Scene* scene = Engine::GetInstance().scene.get();
-
 	size_t totalVertices = 0;
 	size_t totalTriangles = 0;
 	size_t totalIndices = 0;
@@ -654,45 +664,39 @@ void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInsp
 	ImGui::BulletText("AABB Min: (%.2f, %.2f, %.2f)", bMin.x, bMin.y, bMin.z);
 	ImGui::BulletText("AABB Max: (%.2f, %.2f, %.2f)", bMax.x, bMax.y, bMax.z);
 
-	// Las opciones son del asset (su .meta): al reimportar cambian todas sus instancias
-	ResourceManager* resources = Engine::GetInstance().resources.get();
+	// Las opciones de importación son del asset: se editan en su Inspector
 	const ResourceMesh* meshRes = meshesToInspect[0]->GetMeshResource();
-	if (resources && meshRes && !meshRes->IsBuiltIn() && !meshRes->GetAssetPath().empty())
+	if (meshRes && !meshRes->IsBuiltIn() && !meshRes->GetAssetPath().empty())
 	{
-		const std::string& assetPath = meshRes->GetAssetPath();
 		ImGui::Spacing();
-		ImGui::SeparatorText("Opciones de Importado (Modelo)");
-		ImGui::TextDisabled("%s", assetPath.c_str());
-
-		static ModelImportSettings editModelOpts;
-		static std::string lastModelAsset;
-		if (lastModelAsset != assetPath)
-		{
-			editModelOpts = ModelImportSettings();
-			resources->GetModelImportSettings(assetPath, editModelOpts);
-			lastModelAsset = assetPath;
-		}
-
-		ImGui::DragFloat("Escala Global", &editModelOpts.globalScale, 0.01f, 0.001f, 100.0f, "%.3f");
-		ImGui::Checkbox("Convertir unidades del FBX a metros", &editModelOpts.convertUnits);
-
-		static const char* upAxes[] = { "+Y arriba", "+Z arriba", "+X arriba", "-Z arriba", "-X arriba", "-Y arriba" };
-		ImGui::Combo("Eje vertical", &editModelOpts.upAxis, upAxes, IM_ARRAYSIZE(upAxes));
-		ImGui::Checkbox("Espejo X", &editModelOpts.mirrorX);
-		ImGui::SameLine();
-		ImGui::Checkbox("Espejo Z", &editModelOpts.mirrorZ);
-
-		ImGui::Checkbox("Ignorar Camaras", &editModelOpts.ignoreCameras);
-		ImGui::SameLine();
-		ImGui::Checkbox("Ignorar Luces", &editModelOpts.ignoreLights);
-
-		ImGui::TextDisabled("Afecta a todas las instancias del modelo.\nEscala y ejes se aplican al volver a colocarlo en la escena.");
-		if (ImGui::Button("Reimportar Modelo"))
-		{
-			resources->SetModelImportSettings(assetPath, editModelOpts);
-			if (scene) scene->MarkSpacePartitioningDirty();
-		}
+		ImGui::SeparatorText("Asset");
+		ImGui::TextDisabled("%s", meshRes->GetAssetPath().c_str());
+		if (ImGui::Button("Opciones de importación del modelo...")) ShowAssetInInspector(meshRes->GetAssetPath());
+		ImGui::SetItemTooltip("Selecciona el modelo en Assets: sus opciones se editan en el Inspector del asset");
 	}
+
+	// Soltar una malla de Assets (la de un modelo desplegado) la sustituye; con varias no se sabe cuál
+	ImGui::Spacing();
+	const bool singleMesh = meshesToInspect.size() == 1;
+	ImGui::BeginDisabled(!singleMesh);
+	ImGui::Button(ICON_FA_DRAW_POLYGON "  Arrastra aquí una malla de Assets", ImVec2(-FLT_MIN, 0.0f));
+	ImGui::EndDisabled();
+	if (singleMesh && ImGui::BeginDragDropTarget())
+	{
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MESH))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(payload->Data, payload->DataSize);
+			undo.RecordSnapshot("Cambiar malla");
+			meshesToInspect[0]->SetMesh(asset.uid);
+			if (Scene* scene = Engine::GetInstance().scene.get())
+			{
+				scene->MarkSpacePartitioningDirty();
+				scene->MarkSceneDirty();
+			}
+		}
+		ImGui::EndDragDropTarget();
+	}
+	ImGui::SetItemTooltip(singleMesh ? "Despliega un modelo en Assets y arrastra una de sus mallas" : "Hay varias mallas: selecciona un objeto con una sola");
 
 	ImGui::Spacing();
 	ImGui::SeparatorText("Visualización de Normales");
@@ -765,68 +769,16 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 	ImGui::Spacing();
 	ImGui::SeparatorText("Datos de Textura");
 	const ResourceTexture* texRes = primaryMat->GetTexture();
-	ResourceManager* resources = Engine::GetInstance().resources.get();
 	if (texRes)
 	{
 		ImGui::BulletText("Asset: %s", texRes->GetAssetPath().c_str());
 		ImGui::BulletText("Tamaño: %d x %d px", texRes->GetWidth(), texRes->GetHeight());
 		ImGui::BulletText("OpenGL Texture ID: %u", texRes->GetGLID());
 
-		if (resources && !texRes->GetAssetPath().empty())
+		if (!texRes->GetAssetPath().empty())
 		{
-			const std::string& assetPath = texRes->GetAssetPath();
-			ImGui::Spacing();
-			ImGui::SeparatorText("Opciones de Importado (Textura)");
-
-			static TextureImportSettings editTexOpts;
-			static std::string lastTextureAsset;
-			if (lastTextureAsset != assetPath)
-			{
-				editTexOpts = TextureImportSettings();
-				resources->GetTextureImportSettings(assetPath, editTexOpts);
-				lastTextureAsset = assetPath;
-			}
-			bool importChanged = false;
-
-			static const char* minFilters[] = {
-				"GL_NEAREST (Vecino más cercano)",
-				"GL_LINEAR (Bilineal)",
-				"GL_LINEAR_MIPMAP_LINEAR (Trilineal)"
-			};
-			importChanged |= ImGui::Combo("Filtro Minificación", &editTexOpts.minFilter, minFilters, IM_ARRAYSIZE(minFilters));
-
-			static const char* magFilters[] = {
-				"GL_NEAREST (Pixelado)",
-				"GL_LINEAR (Suave)"
-			};
-			importChanged |= ImGui::Combo("Filtro Magnificación", &editTexOpts.magFilter, magFilters, IM_ARRAYSIZE(magFilters));
-
-			static const char* wrapModes[] = {
-				"GL_REPEAT (Repetición)",
-				"GL_CLAMP_TO_EDGE (Abrazar bordes)",
-				"GL_MIRRORED_REPEAT (Espejado)"
-			};
-			importChanged |= ImGui::Combo("Modo Wrap (S/T)", &editTexOpts.wrapMode, wrapModes, IM_ARRAYSIZE(wrapModes));
-
-			importChanged |= ImGui::Checkbox("Flip Horizontal (X)", &editTexOpts.flipX);
-			ImGui::SameLine();
-			importChanged |= ImGui::Checkbox("Flip Vertical (Y)", &editTexOpts.flipY);
-
-			static const int maxSizes[] = { 256, 512, 1024, 2048, 4096, 8192 };
-			static const char* maxSizeNames[] = { "256", "512", "1024", "2048", "4096", "8192" };
-			int sizeIndex = 3;
-			for (int i = 0; i < IM_ARRAYSIZE(maxSizes); ++i) if (maxSizes[i] == editTexOpts.maxSize) sizeIndex = i;
-			if (ImGui::Combo("Tamaño máximo", &sizeIndex, maxSizeNames, IM_ARRAYSIZE(maxSizeNames)))
-			{
-				editTexOpts.maxSize = maxSizes[sizeIndex];
-				importChanged = true;
-			}
-
-			ImGui::TextDisabled("Afecta a todos los materiales que usan esta textura.");
-			if (importChanged)
-			{
-				resources->SetTextureImportSettings(assetPath, editTexOpts);
-			}
+			if (ImGui::Button("Opciones de importación de la textura...")) ShowAssetInInspector(texRes->GetAssetPath());
+			ImGui::SetItemTooltip("Selecciona la textura en Assets: sus opciones se editan en el Inspector del asset");
 		}
 	}
 	else if (primaryMat->IsTextureMissing())
@@ -836,6 +788,25 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 	else
 	{
 		ImGui::TextDisabled("Sin textura difusa asignada (arrastra un PNG/JPG/DDS a la ventana).");
+	}
+
+	// Soltar una textura de Assets la pone en todos los materiales que se están editando
+	ImGui::Spacing();
+	ImGui::Button(ICON_FA_IMAGE "  Arrastra aquí una textura de Assets", ImVec2(-FLT_MIN, 0.0f));
+	if (ImGui::BeginDragDropTarget())
+	{
+		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_TEXTURE))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(payload->Data, payload->DataSize);
+			undo.RecordSnapshot("Cambiar textura");
+			for (MaterialComponent* m : materialsToInspect)
+			{
+				m->SetTexture(asset.uid);
+				m->SetUseTexture(true);
+			}
+			if (Scene* scene = Engine::GetInstance().scene.get()) scene->MarkSceneDirty();
+		}
+		ImGui::EndDragDropTarget();
 	}
 
 	unsigned int activeId = primaryMat->GetActiveTextureID();

@@ -1,5 +1,6 @@
 // Ventanas Scene y Game del editor
 #include "ModuleUI.h"
+#include "EditorDragDrop.h"
 #include "EditorIcons.h"
 #include "EditorWidgets.h"
 #include "../Engine.h"
@@ -10,6 +11,9 @@
 #include "../Scene/GameObjects/Components/CameraComponent.h"
 #include "../Scene/GameObjects/Components/TransformComponent.h"
 #include "../Scene/GameObjects/Components/MeshComponent.h"
+#include "../Scene/GameObjects/Components/MaterialComponent.h"
+#include "../ResourceManagement/ResourceManager.h"
+#include "../ResourceManagement/Importers/ImporterManager.h"
 #include "../../Utils/Log.h"
 
 #include <imgui.h>
@@ -21,6 +25,7 @@
 #include <cfloat>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <string>
 #include <cstdio>
 
@@ -138,6 +143,7 @@ void ModuleUI::DrawScenePanel()
 		ImGui::Image((ImTextureID)(intptr_t)sceneTexture, imageSize, ImVec2(0, 1), ImVec2(1, 0));
 		// Solo la imagen: encima de un overlay (ventana hija) no cuenta como escena
 		imageHovered = ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(imagePos, ImVec2(imagePos.x + imageSize.x, imagePos.y + imageSize.y));
+		HandleSceneAssetDrop(imagePos, imageSize, camComp); // la imagen tiene que ser el último elemento
 
 		DrawSceneIcons(imagePos, imageSize, camComp);
 		DrawTransformGizmo(imagePos, imageSize, camComp);
@@ -583,6 +589,82 @@ void ModuleUI::DrawSceneOverlays(const ImVec2& imagePos, const ImVec2& imageSize
 
 // Selección con el ratón: clic (rayo contra la escena o icono de cámara) o rectángulo arrastrando.
 // Ctrl alterna y Shift añade; con modificador, un clic en el vacío no borra la selección
+void ModuleUI::HandleSceneAssetDrop(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera)
+{
+	if (!ImGui::BeginDragDropTarget()) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	ResourceManager* resources = Engine::GetInstance().resources.get();
+	if (scene == nullptr || resources == nullptr || camera == nullptr)
+	{
+		ImGui::EndDragDropTarget();
+		return;
+	}
+
+	const ImVec2 mouse = ImGui::GetMousePos();
+	float rayLength = 0.0f;
+	const Ray ray = camera->ScreenPointToRay(mouse.x - imagePos.x, mouse.y - imagePos.y, imageSize.x, imageSize.y, &rayLength);
+
+	// Dónde se coloca lo soltado: sobre el objeto de debajo, en el suelo (y = 0) o delante de la cámara
+	const auto dropPoint = [&]() -> glm::vec3
+	{
+		float hitDistance = 0.0f;
+		if (scene->PickObject(ray, rayLength, &hitDistance)) return ray.GetPoint(hitDistance);
+		if (std::abs(ray.direction.y) > 1e-4f)
+		{
+			const float t = -ray.origin.y / ray.direction.y;
+			if (t > 0.0f && t < 500.0f) return ray.GetPoint(t);
+		}
+		return ray.GetPoint(std::max(camera->GetPivotDistance(), 5.0f));
+	};
+
+	if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
+	{
+		const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(payload->Data, payload->DataSize);
+		const glm::vec3 position = dropPoint();
+		undo.RecordSnapshot("Instanciar modelo");
+		if (GameObject* instance = scene->InstantiateModel(asset.uid))
+		{
+			if (TransformComponent* transform = instance->GetComponent<TransformComponent>()) transform->SetPosition(position);
+			scene->MarkSpacePartitioningDirty();
+			scene->Select(instance);
+		}
+	}
+	else if (const ImGuiPayload* meshPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MESH))
+	{
+		const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(meshPayload->Data, meshPayload->DataSize);
+		const glm::vec3 position = dropPoint();
+		undo.RecordSnapshot("Crear objeto con malla");
+		GameObject* created = scene->CreateEmptyGameObject();
+		if (const Resource* meshResource = resources->GetResource(asset.uid)) created->SetName(scene->MakeUniqueName(meshResource->GetName()));
+		created->AddComponent(std::make_unique<MeshComponent>(created, asset.uid));
+		created->AddComponent(std::make_unique<MaterialComponent>(created));
+		if (TransformComponent* transform = created->GetComponent<TransformComponent>()) transform->SetPosition(position);
+		scene->MarkSpacePartitioningDirty();
+		scene->MarkSceneDirty();
+		scene->Select(created);
+	}
+	else if (const ImGuiPayload* texturePayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_TEXTURE))
+	{
+		const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(texturePayload->Data, texturePayload->DataSize);
+		if (GameObject* hit = scene->PickObject(ray, rayLength))
+		{
+			undo.RecordSnapshot("Asignar textura");
+			if (ImporterManager::AssignTextureToHierarchy(asset.uid, hit)) scene->MarkSceneDirty();
+			scene->Select(hit);
+		}
+		else
+		{
+			LOG_WARNING("[UI] Suelta la textura encima de un objeto con malla");
+		}
+	}
+	else if (const ImGuiPayload* scenePayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_SCENE))
+	{
+		const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(scenePayload->Data, scenePayload->DataSize);
+		scene->RequestLoadScene(asset.path);
+	}
+	ImGui::EndDragDropTarget();
+}
+
 void ModuleUI::HandleSceneSelection(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera, bool imageHovered)
 {
 	Scene* scene = Engine::GetInstance().scene.get();

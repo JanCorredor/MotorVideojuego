@@ -14,6 +14,7 @@
 #include "../Scene/GameObjects/GameObject.h"
 #include "../Scene/GameObjects/Components/TransformComponent.h"
 #include "../Scene/GameObjects/Components/CameraComponent.h"
+#include "../ResourceManagement/ResourceManager.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -175,6 +176,8 @@ bool ModuleUI::Update(float dt)
 	ZoneScoped;
 #endif
 	(void)dt;
+	// Operaciones sobre assets pedidas el frame anterior (borrar, renombrar, reimportar...)
+	ProcessPendingAssetOperations();
 	TrackSceneChanges();
 	bool ret = DrawMainMenuBar();
 	DrawToolbar(); // antes del DockSpace: le quita su alto al área de trabajo
@@ -194,22 +197,24 @@ bool ModuleUI::Update(float dt)
 			ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(dockspace_id, mainViewport->WorkSize);
 
-			// Inspector a la derecha a toda altura; abajo Console; Hierarchy a la izquierda; Scene y Game en pestañas
+			// Inspector a la derecha a toda altura; abajo Resources, Console y Assets; Hierarchy a la izquierda; Scene y Game en pestañas
 			ImGuiID dock_main_id = dockspace_id;
 			ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.24f, nullptr, &dock_main_id);
 			ImGuiID dock_down = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.34f, nullptr, &dock_main_id);
 			ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.24f, nullptr, &dock_main_id);
 
-			// En cada grupo queda activa la última ventana acoplada (Scene e Inspector)
+			// En cada grupo queda activa la última ventana acoplada (Scene, Assets e Inspector)
 			ImGui::DockBuilderDockWindow(EditorWindows::HIERARCHY, dock_left);
 			ImGui::DockBuilderDockWindow(EditorWindows::GAME, dock_main_id);
 			ImGui::DockBuilderDockWindow(EditorWindows::SCENE, dock_main_id);
+			ImGui::DockBuilderDockWindow(EditorWindows::RESOURCES, dock_down);
 			ImGui::DockBuilderDockWindow(EditorWindows::CONSOLE, dock_down);
+			ImGui::DockBuilderDockWindow(EditorWindows::ASSETS, dock_down);
 			ImGui::DockBuilderDockWindow(EditorWindows::CONFIGURATION, dock_right);
 			ImGui::DockBuilderDockWindow(EditorWindows::INSPECTOR, dock_right);
 
 			ImGui::DockBuilderFinish(dockspace_id);
-			showScene = showGame = showHierarchy = showInspector = showConsole = showConfiguration = true;
+			showScene = showGame = showHierarchy = showInspector = showConsole = showConfiguration = showAssets = showResources = true;
 		}
 		layoutInitialized = true;
 		resetLayout = false;
@@ -224,9 +229,12 @@ bool ModuleUI::Update(float dt)
 	DrawInspectorPanel();
 	DrawConfigurationPanel();
 	DrawConsolePanel();
+	DrawAssetsPanel();
+	DrawResourcesPanel();
 	DrawDepthBufferPanel();
 	DrawAboutPanel();
 	DrawSceneFileModals();
+	DrawAssetsPopups();
 
 	// Atajos de teclado globales para Escena (Ctrl+N, Ctrl+S, Ctrl+Shift+S, Ctrl+O) y Play (Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P)
 	if (!ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl)
@@ -263,6 +271,10 @@ bool ModuleUI::Update(float dt)
 		else if (ImGui::IsKeyPressed(ImGuiKey_O, false))
 		{
 			openLoadScenePopup = true;
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
+		{
+			QueueAssetOperation(AssetOperation::Refresh, std::string());
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_N, false))
 		{
@@ -440,6 +452,8 @@ bool ModuleUI::DrawMainMenuBar()
 			ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
 			ImGui::MenuItem("Inspector", nullptr, &showInspector);
 			ImGui::MenuItem("Console", nullptr, &showConsole);
+			ImGui::MenuItem("Assets", nullptr, &showAssets);
+			ImGui::MenuItem("Resources", nullptr, &showResources);
 			ImGui::MenuItem("Configuration", nullptr, &showConfiguration);
 			ImGui::Separator();
 
@@ -459,6 +473,23 @@ bool ModuleUI::DrawMainMenuBar()
 			if (ImGui::MenuItem("Reset Layout"))
 			{
 				resetLayout = true;
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Assets"))
+		{
+			if (ImGui::BeginMenu("Create"))
+			{
+				if (ImGui::MenuItem(ICON_FA_FOLDER "  Folder")) openNewFolderPopup = true;
+				ImGui::EndMenu();
+			}
+			if (ImGui::MenuItem("Show in Explorer")) RevealInExplorer(selectedAssetPath.empty() ? assetsCurrentFolder : selectedAssetPath);
+			ImGui::Separator();
+			if (ImGui::MenuItem("Refresh", "Ctrl+R")) QueueAssetOperation(AssetOperation::Refresh, std::string());
+			if (ImGui::MenuItem("Reimport", nullptr, false, !selectedAssetPath.empty() && ResourceManager::IsImportable(selectedAssetPath)))
+			{
+				QueueAssetOperation(AssetOperation::Reimport, selectedAssetPath);
 			}
 			ImGui::EndMenu();
 		}
@@ -797,6 +828,7 @@ bool ModuleUI::PostUpdate()
 bool ModuleUI::CleanUp()
 {
 	LOG("[ImGui] Apagando Dear ImGui y liberando recursos...");
+	ReleaseThumbnails();
 	copiedComponent.reset();
 	consoleViewCache.clear();
 	consoleViewCache.shrink_to_fit();

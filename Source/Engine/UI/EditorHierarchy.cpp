@@ -10,6 +10,7 @@
 #include "../Scene/GameObjects/Components/MeshComponent.h"
 #include "../Scene/GameObjects/Components/CameraComponent.h"
 #include "../FileSystem/FileSystem.h"
+#include "../ResourceManagement/Importers/ImporterManager.h"
 #include "../../Utils/Log.h"
 
 #include <imgui.h>
@@ -198,6 +199,15 @@ void ModuleUI::DrawHierarchyPanel()
 						droppedNode->SetParent(scene->GetRoot());
 					}
 				}
+				if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
+				{
+					const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(modelPayload->Data, modelPayload->DataSize);
+					if (scene)
+					{
+						undo.RecordSnapshot("Instanciar modelo");
+						if (GameObject* instance = scene->InstantiateModel(asset.uid)) scene->Select(instance);
+					}
+				}
 				ImGui::EndDragDropTarget();
 			}
 		}
@@ -344,6 +354,25 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 					if (droppedIndex < insertIndex) insertIndex -= 1;
 					droppedNode->SetSiblingIndex(insertIndex);
 				}
+			}
+		}
+		if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(modelPayload->Data, modelPayload->DataSize);
+			if (Scene* scene = Engine::GetInstance().scene.get())
+			{
+				undo.RecordSnapshot("Instanciar modelo");
+				GameObject* parent = (dropZone == 0) ? node : node->GetParent();
+				if (GameObject* instance = scene->InstantiateModel(asset.uid, parent)) scene->Select(instance);
+			}
+		}
+		if (const ImGuiPayload* texturePayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_TEXTURE))
+		{
+			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(texturePayload->Data, texturePayload->DataSize);
+			undo.RecordSnapshot("Asignar textura");
+			if (ImporterManager::AssignTextureToHierarchy(asset.uid, node))
+			{
+				if (Scene* scene = Engine::GetInstance().scene.get()) scene->MarkSceneDirty();
 			}
 		}
 		if (const ImGuiPayload* compPayload = ImGui::AcceptDragDropPayload("INSPECTOR_COMPONENT"))
