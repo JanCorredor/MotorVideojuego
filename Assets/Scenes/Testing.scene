@@ -1,0 +1,9477 @@
+{
+	"gameObjects": [
+		{
+			"active": false,
+			"componentOrder": [
+				"Transform",
+				"Camera"
+			],
+			"components": {
+				"Camera": {
+					"active": true,
+					"far": 500.0,
+					"fov": 45.0,
+					"frustumCulling": true,
+					"near": 0.10000000149011612,
+					"orthoSize": 5.0,
+					"orthographic": false,
+					"targetDisplay": 0
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						2.0,
+						7.0
+					],
+					"rotation": [
+						-10.000000953674316,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						0.9999999403953552,
+						0.9999999403953552
+					]
+				}
+			},
+			"mainCamera": true,
+			"name": "Main Camera",
+			"parent": 0,
+			"static": false,
+			"uid": 11405455030016019490
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01",
+			"parent": 0,
+			"static": false,
+			"uid": 1316477271999811816
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001",
+			"parent": 1316477271999811816,
+			"static": false,
+			"uid": 16758778940965347939
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 10586391012471812110
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 5665665614759993728
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 7886386515368976256
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 12670143334365214823
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.1597719192504883,
+						1.8538382053375244,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 13108905297788362349
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 1339224790189329995
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 16377946809425297935
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 1020837064979189769
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 13771597503548226962
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 2196326251135790553
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 14162621601192417466
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 2698713462384730130
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 5558280441544219810
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 9403456086560267942
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 8644909838591027005
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 7364538799062136384
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 2377214211692554804
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 717225843796598937
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 849041010354536109
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 13900911829910064235
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 15104820721279422326
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 6160395089842453364
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 9413548424045510741
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 10820062514207748276
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 17569325793672249960
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 956888491826359454
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 13106414099759174525
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 3565915183483543411
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 5347718812987804488
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041",
+			"parent": 16758778940965347939,
+			"static": false,
+			"uid": 13413719413520452627
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						90.0,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01 (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 15010680714682084094
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001 (1)",
+			"parent": 15010680714682084094,
+			"static": false,
+			"uid": 13053737280654638921
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 4629916948425039527
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 6018186045845291723
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 2425282644420551488
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 11279267980728732001
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.1597719192504883,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 6261615403720975807
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 2944541710487482607
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 12545080955197049710
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 6386663581343853057
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 12691449308193636666
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 11480326329149815407
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 793813846250422086
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 17132911109306496425
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 1329397645798189815
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 3301592443300030022
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 486044997747791190
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 1054277737223424605
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 14812044914812268623
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 751236006323807144
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 6415265290617060481
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 11520110125459926946
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 6095204992208089226
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 11031285121429744781
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 3115905614043675590
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 13516137999727514372
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 5981143090484713023
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 8544230087781982049
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 16983748244109253694
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 16453948482839935387
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 10897885391112143952
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041 (1)",
+			"parent": 13053737280654638921,
+			"static": false,
+			"uid": 17700653576358618528
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						-45.0,
+						45.0,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01 (2)",
+			"parent": 0,
+			"static": false,
+			"uid": 18341636288982727709
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001 (2)",
+			"parent": 18341636288982727709,
+			"static": false,
+			"uid": 17776441645571368241
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 15713403640704517233
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 17156102394434143127
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 15773593739494394620
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 14384705958792243652
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.1597719192504883,
+						1.8538382053375244,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 4665327478533101670
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 11731845976633962125
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 7143798004616966962
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 12734285526387995066
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 17998325611208787290
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 7262584974349722272
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 12886855825683244342
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 1736752947618109380
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 3976893910962145660
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 5674387331613782387
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 2717457239853945788
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 8226224902106884381
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 9141848619700784801
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 16174646151155098354
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 14522033767920806187
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 9426713795070986690
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 757354438468864289
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 9466468396121021191
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 10153755644676942179
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 11128626584965783753
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 9656858282452927610
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 8324146558067245944
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 16848434694865517699
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 8686812213594924355
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 7870758384539007994
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041 (2)",
+			"parent": 17776441645571368241,
+			"static": false,
+			"uid": 14121245506023948742
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						45.0,
+						-45.0
+					],
+					"rotation": [
+						-0.0,
+						-90.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01 (2) (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 5991133783761012446
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001 (2) (1)",
+			"parent": 5991133783761012446,
+			"static": false,
+			"uid": 1033929317814896288
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 10105694607395561994
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 4033869928140568023
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 4900207603514358460
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 18345954131964463218
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						1.8538382053375244,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 4028403849160663167
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 10488816623685139321
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 18117585164289845258
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 3937773405971451932
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 641824935419234064
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 575236027293006760
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 13394686180813626820
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 15062925154399905865
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 5691366618118509219
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 8224615090747146741
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 1848410907012920031
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 17130710856979414036
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 12732243242678848055
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 17193262819956979655
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 13225799982290565151
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 1469112987126453368
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 6052115176778707109
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 6039284504773415395
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 4694149402502458148
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 9449398903267024202
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 7350672507723785586
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 5362294972810498783
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 8934798884961583372
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 11218106112530567050
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 11923731513072685841
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041 (2) (1)",
+			"parent": 1033929317814896288,
+			"static": false,
+			"uid": 14804644945474265927
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						45.0,
+						45.0
+					],
+					"rotation": [
+						-0.0,
+						90.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01 (2) (1) (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 9214650913543028175
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001 (2) (1) (1)",
+			"parent": 9214650913543028175,
+			"static": false,
+			"uid": 12578983224780048133
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 11770862284369955458
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 11318486476155708629
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 2086435843150857449
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 12097867549319268171
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						1.8538382053375244,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 14434516580918550868
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 11111137111522187004
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 12445729262245193425
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 5603375073123165829
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 9391404676405490107
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 2272826934170689496
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 8047832096678788069
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 13422898854422660302
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 1472872392509424660
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 2684696331564471719
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 1300205505909988376
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 17444006551729972486
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 9679463297463127002
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 15740248895026303278
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 9823071585826270013
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 428447337818131298
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 17310923655813229146
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 12129349849164117919
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 1645005847855190750
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 11308205049436142118
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 11117336154102850646
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 1537210018061109299
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 9015026707745139699
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 725668740180694966
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 14448108840640666926
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041 (2) (1) (1)",
+			"parent": 12578983224780048133,
+			"static": false,
+			"uid": 16900319049426107079
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						45.0,
+						45.0,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Street environment_V01 (2) (2)",
+			"parent": 0,
+			"static": false,
+			"uid": 17782688133540360142
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-90.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Dummy001 (2) (2)",
+			"parent": 17782688133540360142,
+			"static": false,
+			"uid": 16443018836294368800
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 2469379043552161249
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.47589111328125,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_004 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 12412048481543244371
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4660889690202403457
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						17.707164764404297,
+						20.05327606201172,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_001 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 7676868747232124864
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9470733788711321259
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.0104923248291,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_007 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 14788951078152665143
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12888003404166712553
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						40.97999572753906,
+						18.270824432373047,
+						-2.0522466002148576e-06
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_008 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 6931537026857045430
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.2705882489681244,
+						0.2705882489681244,
+						0.2705882489681244,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 9441927800495487779
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.1597719192504883,
+						1.8538382053375244,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Line002 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 8216028082093451264
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.30980393290519714,
+						0.4549019932746887,
+						0.05882353335618973,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12657434546154371053
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-0.02860260009765625,
+						0.026032090187072754,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.9966352581977844,
+						0.9706164598464966,
+						0.9966352581977844
+					]
+				}
+			},
+			"name": "Plane001 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 8525437253652020974
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16740458136093152778
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						25.154010772705078,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_010 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 6247124965078570059
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6446442630020124536
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.134540557861328,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_011 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 9788262310712356070
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1421880122560225662
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.288055419921875,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_013 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 18437467071412549907
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 6283470519517000054
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-19.439706802368164,
+						32.061729431152344,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_014 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 13952297504795677837
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 501802874368022517
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						34.270423889160156,
+						-41.972747802734375,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_016 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 5788438511120669923
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 300815412029661012,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14949383964479291700
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						44.26008224487305,
+						-39.15372085571289,
+						8.553864176974457e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_017 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 6638733316746111231
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15448981975782225044
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.831323623657227,
+						-27.426488876342773,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_022 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 14302116732596060816
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16129912871265520015,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5853545278223372012
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						42.13064193725586,
+						37.4932861328125,
+						-1.5106878663573298e-06
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_023 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 10267395828378026543
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 11972382101432323897,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1428473504398966087
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.572771072387695,
+						43.060829162597656,
+						-0.06919445842504501
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_024 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 2235526829969036115
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13598290854635461990
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						31.51188850402832,
+						-16.446016311645508,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						180.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_026 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 5337349276537377108
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5387169965651990515
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-33.75503921508789,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_028 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 3102017118180738106
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						0.5882353186607361,
+						0.5882353186607361,
+						0.5882353186607361,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12629260511427941293
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-2.5033531188964844,
+						15.800846099853516,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "Object010 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 15235871199696564141
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 607782347524364976
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_030 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 16870532956710748663
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8261850504567568960
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-41.83556365966797,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_031 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 5721918539740122144
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 8621400695702624141,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8034197651395755004
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-29.478403091430664,
+						21.01409912109375,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_032 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 11261970077780704700
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15530993569628700547
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-32.36149597167969,
+						42.37042236328125,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_033 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 4925788384827167114
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 4978505421327648968
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						16.049516677856445,
+						-16.696884155273438,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_034 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 16669069090770582326
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1996040438578890645
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						13.38798999786377,
+						-40.80251693725586,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_035 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 14239741332400362444
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2947384585792095273,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 8210887323016837497
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-31.216331481933594,
+						33.201576232910156,
+						5.014607040720875e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_036 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 16893453270416583553
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 17525987280041873889
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-20.31769371032715,
+						-16.16360855102539,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						179.99998474121094
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_037 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 13939561579038124343
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 12000410168841666668,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15586492799992815918
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-41.64900207519531,
+						-16.495393753051758,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.00001525878906
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_038 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 3178745995307527268
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13257111690129358824
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-42.8072395324707,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_039 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 16142679377921069198
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 16552989222893791102,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1089276622809655085
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-34.679481506347656,
+						-30.643888473510742,
+						-9.383451811117993e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_040 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 3179594619691682458
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 2516460444493078418,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 3080636825789132141
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						30.69527816772461,
+						21.612646102905273,
+						2.121072952832037e-07
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						90.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "City_building_041 (2) (2)",
+			"parent": 16443018836294368800,
+			"static": false,
+			"uid": 17441492120879866937
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 11162487442252634602,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						45.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube",
+			"parent": 0,
+			"static": false,
+			"uid": 10662174562464527019
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 11162487442252634602,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						45.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 13108410121510184740
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 11162487442252634602,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						23.782201766967773,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube (1) (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 17424171745367521146
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 1194178713442053923,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-50.557456970214844,
+						12.360017776489258,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube (1) (1) (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 11112149981194497436
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 1194178713442053923,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-51.76444625854492,
+						33.74686050415039,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube (1) (1) (1) (1)",
+			"parent": 0,
+			"static": false,
+			"uid": 3200750616384138496
+		}
+	],
+	"name": "Testing",
+	"spacePartitioning": {
+		"maxDepth": 5,
+		"maxObjectsPerNode": 1
+	},
+	"version": 3
+}
