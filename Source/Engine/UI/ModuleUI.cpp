@@ -12,6 +12,8 @@
 
 #include "../Scene/Scene.h"
 #include "../Scene/GameObjects/GameObject.h"
+#include "../Scene/GameObjects/Components/TransformComponent.h"
+#include "../Scene/GameObjects/Components/CameraComponent.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -27,6 +29,9 @@
 #include <string>
 
 #include <cmath>
+#include <algorithm>
+
+#include <glm/gtc/matrix_transform.hpp>
 #include <filesystem>
 
 #ifdef _DEBUG
@@ -105,7 +110,7 @@ bool ModuleUI::Start()
 	ImGui::CreateContext();
 	ImNodes::CreateContext();
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
+	// Sin navegación por teclado de ImGui: las flechas son de la Hierarchy (Tab entre campos sigue funcionando)
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
@@ -211,6 +216,7 @@ bool ModuleUI::Update(float dt)
 	}
 
 	sceneOrHierarchyFocused = false;
+	hierarchyFocused = false;
 
 	DrawScenePanel();
 	DrawGamePanel();
@@ -241,6 +247,14 @@ bool ModuleUI::Update(float dt)
 		{
 			if (ImGui::GetIO().KeyShift) undo.Redo();
 			else undo.Undo();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_F, false) && ImGui::GetIO().KeyShift)
+		{
+			AlignWithView();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_F, false) && ImGui::GetIO().KeyAlt)
+		{
+			MoveToView();
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_Y, false))
 		{
@@ -480,6 +494,10 @@ bool ModuleUI::DrawMainMenuBar()
 					scene->SetSelected(created);
 				}
 			}
+			ImGui::Separator();
+			if (ImGui::MenuItem("Align With View", "Ctrl+Shift+F", false, hasSelection)) AlignWithView();
+			if (ImGui::MenuItem("Move To View", "Ctrl+Alt+F", false, hasSelection)) MoveToView();
+			if (ImGui::MenuItem("Align View to Selected", nullptr, false, hasSelection)) AlignViewToSelected();
 			ImGui::SeparatorText("3D Primitives");
 			const PrimitiveType types[] = {
 				PrimitiveType::Cube,
@@ -526,6 +544,98 @@ bool ModuleUI::DrawMainMenuBar()
 	}
 
 	return continueRunning;
+}
+
+CameraComponent* ModuleUI::GetEditorCamera() const
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	GameObject* cameraObject = scene ? scene->GetEditorCameraObject() : nullptr;
+	return cameraObject ? cameraObject->GetComponent<CameraComponent>() : nullptr;
+}
+
+namespace
+{
+	// Selección de primer nivel sin los objetos Static (su Transform está bloqueado)
+	std::vector<GameObject*> MovableSelection(Scene* scene)
+	{
+		std::vector<GameObject*> objects;
+		for (GameObject* object : scene->GetTopLevelSelection())
+		{
+			if (!object->IsStatic()) objects.push_back(object);
+		}
+		return objects;
+	}
+}
+
+void ModuleUI::AlignWithView()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const CameraComponent* camera = GetEditorCamera();
+	if (scene == nullptr || camera == nullptr) return;
+	const std::vector<GameObject*> objects = MovableSelection(scene);
+	if (objects.empty()) return;
+
+	// Posición y orientación de la vista: el -Z del objeto mira hacia donde mira la cámara
+	glm::mat4 viewWorld(1.0f);
+	viewWorld[0] = glm::vec4(camera->GetRight(), 0.0f);
+	viewWorld[1] = glm::vec4(camera->GetUp(), 0.0f);
+	viewWorld[2] = glm::vec4(-camera->GetFront(), 0.0f);
+	viewWorld[3] = glm::vec4(camera->GetEyePosition(), 1.0f);
+
+	undo.BeginTransform(objects, "Alinear con la vista");
+	for (GameObject* object : objects)
+	{
+		TransformComponent* transform = object->GetComponent<TransformComponent>();
+		if (transform == nullptr) continue;
+		const GameObject* parent = object->GetParent();
+		const glm::mat4 parentWorld = parent ? parent->GetWorldMatrix() : glm::mat4(1.0f);
+		const glm::mat4 world = viewWorld * glm::scale(glm::mat4(1.0f), transform->GetScale());
+		glm::vec3 position, rotation, newScale;
+		if (transform->DecomposeLocalMatrix(glm::inverse(parentWorld) * world, position, rotation, newScale))
+		{
+			transform->SetPosition(position);
+			transform->SetRotation(rotation);
+		}
+	}
+	undo.EndTransform();
+	scene->MarkSpacePartitioningDirty();
+}
+
+void ModuleUI::MoveToView()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const CameraComponent* camera = GetEditorCamera();
+	if (scene == nullptr || camera == nullptr) return;
+	const std::vector<GameObject*> objects = MovableSelection(scene);
+	if (objects.empty()) return;
+
+	undo.BeginTransform(objects, "Mover a la vista");
+	for (GameObject* object : objects)
+	{
+		TransformComponent* transform = object->GetComponent<TransformComponent>();
+		if (transform == nullptr) continue;
+		const GameObject* parent = object->GetParent();
+		const glm::mat4 parentWorld = parent ? parent->GetWorldMatrix() : glm::mat4(1.0f);
+		transform->SetPosition(glm::vec3(glm::inverse(parentWorld) * glm::vec4(camera->GetPivot(), 1.0f)));
+	}
+	undo.EndTransform();
+	scene->MarkSpacePartitioningDirty();
+}
+
+void ModuleUI::AlignViewToSelected()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	CameraComponent* camera = GetEditorCamera();
+	GameObject* active = scene ? scene->GetSelected() : nullptr;
+	if (camera == nullptr || active == nullptr) return;
+
+	// La cámara se pone donde está el objeto y mira hacia su -Z
+	const glm::mat4 world = active->GetWorldMatrix();
+	const glm::vec3 position = glm::vec3(world[3]);
+	const glm::vec3 axisZ = glm::vec3(world[2]);
+	if (glm::length(axisZ) < 1e-6f) return;
+	const glm::vec3 forward = -glm::normalize(axisZ);
+	camera->LookAtFrom(position, position + forward * std::max(camera->GetPivotDistance(), 1.0f));
 }
 
 void ModuleUI::TrackSceneChanges()

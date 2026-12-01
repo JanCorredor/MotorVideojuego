@@ -4,7 +4,10 @@
 #include "../Scene/GameObjects/Components/Component.h"
 #include "UndoSystem.h"
 #include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 #include <cstdint>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include <memory>
@@ -40,7 +43,13 @@ private:
 	enum class Tool { View, Move, Rotate, Scale, Transform };
 	enum class GizmoSpace { Local, World };
 	enum class PivotMode { Pivot, Center };
-	void DrawToolButtons();
+	void DrawSceneToolbar(CameraComponent* camera);
+	void DrawToolsOverlay(const ImVec2& imagePos);
+	void DrawOrientationGizmo(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera);
+	void DrawSceneIcons(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera);
+	void DrawSceneOverlays(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera);
+	void HandleSceneSelection(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera, bool imageHovered);
+	bool WorldToScreen(const glm::vec3& world, const glm::mat4& viewProjection, const ImVec2& imagePos, const ImVec2& imageSize, ImVec2& out) const;
 	void DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera);
 	void HandleToolShortcuts();
 	void DrawGamePanel();
@@ -48,6 +57,9 @@ private:
 	bool DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren);
 	// Clic en una fila: normal = solo ese, Ctrl = alterna, Shift = rango desde el último clic
 	void HierarchyRowClicked(GameObject* node);
+	void DrawCreateMenuItems(GameObject* parent); // Create Empty, Camera y primitivas (con Undo)
+	void BeginRename(GameObject* object);
+	void HandleHierarchyKeyboard();
 	void DrawInspectorPanel();
 	void DrawTransformInspector(GameObject* selectedGameObject);
 	void DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInspect);       // mallas de todo el subárbol
@@ -63,6 +75,11 @@ private:
 	void TriggerSaveSceneAs();
 	// Escena sustituida (cargar, nueva, Stop) o entrada en Play: el historial de Undo ya no sirve
 	void TrackSceneChanges();
+	// La selección se coloca en la vista (posición y orientación), se mueve al pivote, o la vista mira como el objeto
+	void AlignWithView();
+	void MoveToView();
+	void AlignViewToSelected();
+	CameraComponent* GetEditorCamera() const;
 	// Undo de un widget del Inspector que edita la escena mientras se usa (arrastrar, escribir)
 	void InspectorUndoGuard(const char* name);
 	void InspectorTransformGuard(GameObject* object, const char* name); // igual, con entrada de Transform
@@ -86,6 +103,23 @@ private:
 	std::vector<std::pair<uint64_t, glm::mat4>> gizmoStartWorld; // matrices de mundo al empezar a arrastrar
 	glm::mat4 gizmoStartMatrix = glm::mat4(1.0f);
 	glm::mat4 gizmoMatrix = glm::mat4(1.0f);
+	bool sceneShowStats = false;
+
+	// Hierarchy: buscador, renombrar en la fila y teclado
+	char hierarchySearch[128] = "";
+	uint64_t renamingUID = 0;
+	char renameBuffer[128] = "";
+	bool renameFocusPending = false;
+	bool hierarchyFocused = false;
+	std::unordered_map<uint64_t, bool> pendingOpenState; // abrir / cerrar con las flechas
+	std::unordered_set<uint64_t> openHierarchyNodes;      // nodos desplegados el último frame
+	// Rectángulo de selección: clic en la imagen pendiente de saber si es clic o arrastre
+	bool marqueePending = false;
+	bool marqueeActive = false;
+	float marqueeStartX = 0.0f;
+	float marqueeStartY = 0.0f;
+	bool marqueeAdditive = false;
+	std::vector<uint64_t> marqueeBaseSelection;
 	std::string layoutIniPath; // ImGui guarda un puntero: debe vivir mientras exista el contexto
 
 	// Estado de modales de serialización de escena (Save As / Load)

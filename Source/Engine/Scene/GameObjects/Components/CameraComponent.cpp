@@ -183,9 +183,9 @@ void CameraComponent::Update(float dt)
             navMode = NavMode::Pan;
             navButton = SDL_BUTTON_MIDDLE;
         }
-        else if (alt && input->IsMouseDown(SDL_BUTTON_LEFT) && !gizmoHovered) // haya o no selección
+        else if (input->IsMouseDown(SDL_BUTTON_LEFT) && !gizmoHovered && (alt || handToolActive)) // haya o no selección
         {
-            navMode = NavMode::Orbit;
+            navMode = alt ? NavMode::Orbit : NavMode::Pan;
             navButton = SDL_BUTTON_LEFT;
         }
 
@@ -288,16 +288,21 @@ void CameraComponent::Update(float dt)
     // F: encuadra la selección
     if (viewportHovered && input->GetKeyDown(SDL_SCANCODE_F))
     {
-        AABB bounds;
-        for (const GameObject* object : Engine::GetInstance().scene->GetTopLevelSelection())
-        {
-            bounds.Enclose(FocusBounds(*object));
-        }
-        FrameBounds(bounds);
+        FrameSelection();
     }
 
     UpdateAnimation(dtSeconds);
     SyncTransform();
+}
+
+void CameraComponent::FrameSelection()
+{
+    AABB bounds;
+    for (const GameObject* object : Engine::GetInstance().scene->GetTopLevelSelection())
+    {
+        bounds.Enclose(FocusBounds(*object));
+    }
+    FrameBounds(bounds);
 }
 
 void CameraComponent::UpdateAnimation(float dtSeconds)
@@ -455,6 +460,19 @@ void CameraComponent::AlignViewToAxis(const glm::vec3& axisSide)
     // Desde arriba o abajo el yaw no sale de la dirección: -90 deja -Z hacia arriba de la pantalla
     const float newYaw = (std::abs(dir.y) > 0.99f) ? -90.0f : glm::degrees(std::atan2(dir.z, dir.x));
     AnimateTo(pivot, distance, yaw + ShortestAngle(yaw, newYaw), newPitch);
+}
+
+void CameraComponent::LookAtFrom(const glm::vec3& eye, const glm::vec3& target)
+{
+    const glm::vec3 offset = target - eye;
+    const float newDistance = glm::length(offset);
+    if (newDistance < 1e-6f) return;
+
+    const glm::vec3 dir = offset / newDistance;
+    const float newPitch = std::clamp(glm::degrees(std::asin(std::clamp(dir.y, -1.0f, 1.0f))), -PITCH_LIMIT, PITCH_LIMIT);
+    // Mirando casi en vertical el yaw no sale de la dirección: se conserva
+    const float newYaw = (std::abs(dir.y) > 0.99f) ? yaw : glm::degrees(std::atan2(dir.z, dir.x));
+    AnimateTo(target, std::clamp(newDistance, MIN_DISTANCE, MAX_DISTANCE), yaw + ShortestAngle(yaw, newYaw), newPitch);
 }
 
 void CameraComponent::ResetCamera()

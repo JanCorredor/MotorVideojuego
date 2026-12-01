@@ -45,6 +45,7 @@ public:
 
     void FocusOnObject(GameObject* target); // encuadra (animado) el objeto y sus hijos
     void FrameBounds(const AABB& bounds);   // encuadra (animado) una caja
+    void FrameSelection();                  // encuadra la selección con sus hijos (tecla F, doble clic)
     void ResetCamera();
     void AlignViewToAxis(const glm::vec3& axisSide); // la cámara pasa (animada) a ese lado del pivote
 
@@ -52,6 +53,10 @@ public:
     void SetViewportHovered(bool hovered) { viewportHovered = hovered; }
     bool IsViewportHovered() const { return viewportHovered; }
     bool IsControllingCamera() const { return navMode != NavMode::None; }
+    enum class NavMode { None, Fly, Orbit, Pan, Zoom };
+    NavMode GetNavMode() const { return navMode; } // el editor cambia el cursor según la navegación
+    // Herramienta Vista (Hand) del editor: el clic izquierdo hace pan
+    void SetHandToolActive(bool active) { handToolActive = active; }
     // Estado del gizmo del editor en este frame: con el ratón encima o arrastrándolo, la cámara no empieza a navegar
     void SetGizmoState(bool hovered, bool inUse) { gizmoHovered = hovered; gizmoInUse = inUse; }
 
@@ -81,9 +86,14 @@ public:
     const glm::vec3& GetPivot() const { return pivot; }
     void SetPivot(const glm::vec3& newPivot);
     const glm::vec3& GetFront() const { return front; }
+    const glm::vec3& GetRight() const { return right; }
+    const glm::vec3& GetUp() const { return up; }
+    glm::vec3 GetEyePosition() const { return pivot - front * distance; }
+    float GetPivotDistance() const { return distance; }
+    // Lleva (animada) la cámara a 'eye' mirando a 'target', que pasa a ser el pivote
+    void LookAtFrom(const glm::vec3& eye, const glm::vec3& target);
 
 private:
-    enum class NavMode { None, Fly, Orbit, Pan, Zoom };
 
     bool IsEditorCamera() const;
     void UpdateCameraVectors();
@@ -96,6 +106,7 @@ private:
     bool viewportHovered = false;
     bool gizmoHovered = false;
     bool gizmoInUse = false;
+    bool handToolActive = false;
     bool orthographic = false;
 
     NavMode navMode = NavMode::None;
