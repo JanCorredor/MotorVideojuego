@@ -7,7 +7,10 @@
 #include <memory>
 
 class GameObject;
+class MeshComponent;
+class MaterialComponent;
 
+// Editor. ModuleUI.cpp: arranque, layout, atajos, menú, About y escenas; cada ventana en su Editor*.cpp
 class ModuleUI : public Module
 {
 public:
@@ -33,6 +36,11 @@ private:
 	// Clic en una fila: normal = solo ese, Ctrl = alterna, Shift = rango desde el último clic
 	void HierarchyRowClicked(GameObject* node);
 	void DrawInspectorPanel();
+	void DrawTransformInspector(GameObject* selectedGameObject);
+	void DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInspect);       // mallas de todo el subárbol
+	void DrawMaterialInspector(const std::vector<MaterialComponent*>& materialsToInspect);
+	void DrawCameraInspector(GameObject* selectedGameObject);
+	void DrawAddComponentButton(GameObject* selectedGameObject);
 	void DrawConsolePanel();
 	void DrawConfigurationPanel();
 	void DrawAboutPanel();
