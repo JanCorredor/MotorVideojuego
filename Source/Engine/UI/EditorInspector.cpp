@@ -94,6 +94,7 @@ void ModuleUI::DrawInspectorPanel()
 			bool isActive = selectedGameObject->IsActive();
 			if (ImGui::Checkbox("##ActiveGO", &isActive))
 			{
+				undo.RecordSnapshot(isActive ? "Activar objeto" : "Desactivar objeto");
 				if (isActive) selectedGameObject->Enable();
 				else selectedGameObject->Disable();
 				if (scene) scene->MarkSpacePartitioningDirty();
@@ -107,6 +108,7 @@ void ModuleUI::DrawInspectorPanel()
 			{
 				if (nameBuf[0] != '\0')
 				{
+					undo.RecordSnapshot("Renombrar");
 					selectedGameObject->SetName(nameBuf);
 				}
 			}
@@ -115,6 +117,7 @@ void ModuleUI::DrawInspectorPanel()
 			bool isStatic = selectedGameObject->IsStatic();
 			if (ImGui::Checkbox("Static", &isStatic))
 			{
+				undo.RecordSnapshot("Static");
 				selectedGameObject->SetStatic(isStatic, true);
 				if (scene)
 				{
@@ -185,6 +188,7 @@ void ModuleUI::DrawInspectorPanel()
 					LOG_WARNING("[UI] No se puede eliminar TransformComponent.");
 					return;
 				}
+				undo.RecordSnapshot("Quitar componente");
 				if (selectedGameObject->RemoveComponent(type))
 				{
 					if (scene) scene->MarkSpacePartitioningDirty();
@@ -220,6 +224,7 @@ void ModuleUI::DrawInspectorPanel()
 			auto pasteComponentToSelected = [&](const Component* sourceComp)
 			{
 				if (!sourceComp) return;
+				undo.RecordSnapshot("Pegar componente");
 				ComponentType cType = sourceComp->GetType();
 				if (cType == COMPONENT_MATERIAL && selectedGameObject->GetComponent<MaterialComponent>() == nullptr && !materialsToInspect.empty())
 				{
@@ -285,6 +290,7 @@ void ModuleUI::DrawInspectorPanel()
 						{
 							if (data->sourceObject == selectedGameObject && data->type != compType)
 							{
+								undo.RecordSnapshot("Reordenar componentes");
 								selectedGameObject->SwapComponentOrder(data->type, compType);
 								orderChangedOrRemoved = true;
 							}
@@ -306,11 +312,13 @@ void ModuleUI::DrawInspectorPanel()
 				{
 					if (ImGui::MenuItem("Move Up", nullptr, false, compIdx > 0))
 					{
+						undo.RecordSnapshot("Reordenar componentes");
 						selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx - 1]);
 						orderChangedOrRemoved = true;
 					}
 					if (ImGui::MenuItem("Move Down", nullptr, false, compIdx + 1 < visibleComponents.size()))
 					{
+						undo.RecordSnapshot("Reordenar componentes");
 						selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx + 1]);
 						orderChangedOrRemoved = true;
 					}
@@ -345,6 +353,7 @@ void ModuleUI::DrawInspectorPanel()
 					bool compActive = targetComp->IsActive();
 					if (ImGui::Checkbox("##CompActive", &compActive))
 					{
+						undo.RecordSnapshot(compActive ? "Activar componente" : "Desactivar componente");
 						if (compActive) targetComp->Enable();
 						else targetComp->Disable();
 
@@ -392,6 +401,7 @@ void ModuleUI::DrawInspectorPanel()
 				ImGui::BeginDisabled(compIdx == 0);
 				if (FlatButton(ICON_FA_ARROW_UP "##MoveUp", iconButton))
 				{
+					undo.RecordSnapshot("Reordenar componentes");
 					selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx - 1]);
 					orderChangedOrRemoved = true;
 				}
@@ -402,6 +412,7 @@ void ModuleUI::DrawInspectorPanel()
 				ImGui::BeginDisabled(compIdx + 1 >= visibleComponents.size());
 				if (FlatButton(ICON_FA_ARROW_DOWN "##MoveDown", iconButton))
 				{
+					undo.RecordSnapshot("Reordenar componentes");
 					selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx + 1]);
 					orderChangedOrRemoved = true;
 				}
@@ -529,14 +540,18 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 			ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 
 			glm::vec3 pos = transform->GetPosition();
-			if (DrawVec3Control("Position", pos, 0.1f))
+			const bool posChanged = DrawVec3Control("Position", pos, 0.1f);
+			InspectorTransformGuard(selectedGameObject, "Mover");
+			if (posChanged)
 			{
 				transform->SetPosition(pos);
 				if (scene) scene->MarkSpacePartitioningDirty();
 			}
 
 			glm::vec3 rot = transform->GetRotation();
-			if (DrawVec3Control("Rotation", rot, 1.0f))
+			const bool rotChanged = DrawVec3Control("Rotation", rot, 1.0f);
+			InspectorTransformGuard(selectedGameObject, "Rotar");
+			if (rotChanged)
 			{
 				transform->SetRotation(rot);
 				if (scene) scene->MarkSpacePartitioningDirty();
@@ -563,7 +578,9 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 			ImGui::TableSetColumnIndex(2);
 
 			ImGui::PushItemWidth(-1.0f);
-			if (ImGui::DragFloat3("", glm::value_ptr(scl), 0.01f))
+			const bool sclChanged = ImGui::DragFloat3("", glm::value_ptr(scl), 0.01f);
+			InspectorTransformGuard(selectedGameObject, "Escalar");
+			if (sclChanged)
 			{
 				if (ScaleFixed)
 				{
@@ -593,9 +610,11 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 
 		if (ImGui::Button("Reset Transform", ImVec2(ImGui::GetItemRectSize().x, 0.0f)))
 		{
+			undo.BeginTransform({ selectedGameObject }, "Reset Transform");
 			transform->SetPosition(glm::vec3(0.0f));
 			transform->SetRotation(glm::vec3(0.0f));
 			transform->SetScale(glm::vec3(1.0f));
+			undo.EndTransform();
 			if (scene) scene->MarkSpacePartitioningDirty();
 		}
 		ImGui::EndDisabled();
@@ -712,7 +731,9 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 	MaterialComponent* primaryMat = materialsToInspect[0];
 
 	glm::vec4 color = primaryMat->GetColor();
-	if (ImGui::ColorEdit4("Color Base (Alpha)", glm::value_ptr(color), ImGuiColorEditFlags_PickerHueWheel))
+	const bool colorChanged = ImGui::ColorEdit4("Color Base (Alpha)", glm::value_ptr(color), ImGuiColorEditFlags_PickerHueWheel);
+	InspectorUndoGuard("Color del material");
+	if (colorChanged)
 	{
 		for (MaterialComponent* m : materialsToInspect)
 		{
@@ -724,6 +745,7 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 	bool usingTexture = primaryMat->GetUseTexture();
 	if (ImGui::Checkbox("Usar Textura Difusa", &usingTexture))
 	{
+		undo.RecordSnapshot("Usar textura");
 		for (MaterialComponent* m : materialsToInspect)
 		{
 			m->SetUseTexture(usingTexture);
@@ -733,6 +755,7 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 	bool usingChecker = primaryMat->GetUseCheckerboard();
 	if (ImGui::Checkbox("Textura Checkerboard (Blanco/Negro)", &usingChecker))
 	{
+		undo.RecordSnapshot("Checkerboard");
 		for (MaterialComponent* m : materialsToInspect)
 		{
 			m->SetUseCheckerboard(usingChecker);
@@ -840,6 +863,7 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 		}
 		else if (scene && ImGui::Button("Hacer Main Camera"))
 		{
+			undo.RecordSnapshot("Main Camera");
 			scene->SetGameCamera(selectedGameObject);
 		}
 
@@ -847,19 +871,24 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 		int projection = cam->IsOrthographic() ? 1 : 0;
 		if (ImGui::Combo("Proyección", &projection, projections, IM_ARRAYSIZE(projections)))
 		{
+			undo.RecordSnapshot("Proyección");
 			cam->SetOrthographic(projection == 1);
 			camModified = true;
 		}
 		if (cam->IsOrthographic())
 		{
 			camModified |= ImGui::DragFloat("Tamaño (mitad del alto)", &cam->orthoSize, 0.05f, 0.01f, 1000.0f, "%.2f");
+			InspectorUndoGuard("Cámara");
 		}
 		else
 		{
 			camModified |= ImGui::SliderFloat("FOV (Grados)", &cam->fov, 10.0f, 120.0f, "%.1f");
+			InspectorUndoGuard("Cámara");
 		}
 		camModified |= ImGui::DragFloat("Near Plane", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
+		InspectorUndoGuard("Cámara");
 		camModified |= ImGui::DragFloat("Far Plane", &cam->farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
+		InspectorUndoGuard("Cámara");
 
 		char displayLabel[16];
 		snprintf(displayLabel, sizeof(displayLabel), "Display %d", cam->targetDisplay + 1);
@@ -871,6 +900,7 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 				snprintf(label, sizeof(label), "Display %d", i + 1);
 				if (ImGui::Selectable(label, i == cam->targetDisplay))
 				{
+					undo.RecordSnapshot("Target Display");
 					cam->targetDisplay = i;
 					camModified = true;
 				}
@@ -881,6 +911,7 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 		ImGui::Spacing();
 		ImGui::SeparatorText("Frustum Culling");
 		camModified |= ImGui::Checkbox("Frustum Culling de esta cámara", &cam->frustumCulling);
+		InspectorUndoGuard("Cámara");
 		if (camModified)
 		{
 			selectedGameObject->NotifySceneModified();
@@ -943,6 +974,7 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 				auto mat = std::make_unique<MaterialComponent>(selectedGameObject);
 				mat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
 				mat->SetUseTexture(false);
+				undo.RecordSnapshot("Añadir componente");
 				selectedGameObject->AddComponent(std::move(mat));
 			}
 			break;
@@ -954,6 +986,7 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 			else
 			{
 				auto mesh = std::make_unique<MeshComponent>(selectedGameObject, ResourceManager::GetBuiltInMeshUID(PrimitiveType::Cube));
+				undo.RecordSnapshot("Añadir componente");
 				selectedGameObject->AddComponent(std::move(mesh));
 				if (scene) scene->MarkSpacePartitioningDirty();
 			}
@@ -966,6 +999,7 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 			else
 			{
 				auto gameCamComp = std::make_unique<CameraComponent>(selectedGameObject);
+				undo.RecordSnapshot("Añadir componente");
 				selectedGameObject->AddComponent(std::move(gameCamComp));
 			}
 			break;
@@ -973,4 +1007,17 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 			break;
 		}
 	}
+}
+
+void ModuleUI::InspectorUndoGuard(const char* name)
+{
+	// Copia al empezar a usar el widget; al soltarlo se guarda solo si cambió algo
+	if (ImGui::IsItemActivated()) undo.BeginEdit(name);
+	if (ImGui::IsItemDeactivated()) undo.EndEdit(ImGui::IsItemDeactivatedAfterEdit());
+}
+
+void ModuleUI::InspectorTransformGuard(GameObject* object, const char* name)
+{
+	if (ImGui::IsItemActivated()) undo.BeginTransform({ object }, name);
+	if (ImGui::IsItemDeactivated()) undo.EndTransform();
 }

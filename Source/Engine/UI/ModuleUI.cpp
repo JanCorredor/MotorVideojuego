@@ -109,6 +109,8 @@ bool ModuleUI::Start()
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
+	// Las ventanas solo se mueven por su barra: arrastrar dentro de Scene es del gizmo y de la cámara
+	io.ConfigWindowsMoveFromTitleBarOnly = true;
 
 	// Layout de las ventanas por usuario y fuera del repo (io.IniFilename apunta a este string)
 	FileSystem::CreateDirectories(FileSystem::EDITOR_STATE_DIR);
@@ -168,6 +170,7 @@ bool ModuleUI::Update(float dt)
 	ZoneScoped;
 #endif
 	(void)dt;
+	TrackSceneChanges();
 	bool ret = DrawMainMenuBar();
 	DrawToolbar(); // antes del DockSpace: le quita su alto al área de trabajo
 
@@ -234,6 +237,15 @@ bool ModuleUI::Update(float dt)
 				TriggerSaveScene();
 			}
 		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
+		{
+			if (ImGui::GetIO().KeyShift) undo.Redo();
+			else undo.Undo();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_Y, false))
+		{
+			undo.Redo();
+		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_O, false))
 		{
 			openLoadScenePopup = true;
@@ -269,12 +281,15 @@ bool ModuleUI::Update(float dt)
 		}
 	}
 
+	HandleToolShortcuts();
+
 	// Atajo de teclado: Ctrl+D para duplicar la selección si Scene o Hierarchy tienen el foco
 	if (sceneOrHierarchyFocused && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false))
 	{
 		Scene* scene = Engine::GetInstance().scene.get();
 		if (scene && scene->HasSelection())
 		{
+			undo.RecordSnapshot("Duplicar");
 			scene->DuplicateSelection();
 		}
 	}
@@ -285,6 +300,7 @@ bool ModuleUI::Update(float dt)
 		Scene* scene = Engine::GetInstance().scene.get();
 		if (scene && scene->HasSelection())
 		{
+			undo.RecordSnapshot("Borrar");
 			scene->DestroySelection();
 		}
 	}
@@ -394,6 +410,15 @@ bool ModuleUI::DrawMainMenuBar()
 			ImGui::EndMenu();
 		}
 
+		if (ImGui::BeginMenu("Edit"))
+		{
+			const std::string undoLabel = undo.CanUndo() ? "Undo " + undo.GetUndoName() : std::string("Undo");
+			if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, undo.CanUndo())) undo.Undo();
+			const std::string redoLabel = undo.CanRedo() ? "Redo " + undo.GetRedoName() : std::string("Redo");
+			if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Y", false, undo.CanRedo())) undo.Redo();
+			ImGui::EndMenu();
+		}
+
 		if (ImGui::BeginMenu("View"))
 		{
 			ImGui::MenuItem("Scene", nullptr, &showScene);
@@ -432,6 +457,7 @@ bool ModuleUI::DrawMainMenuBar()
 			{
 				if (hasSelection)
 				{
+					undo.RecordSnapshot("Duplicar");
 					scene->DuplicateSelection();
 				}
 			}
@@ -440,6 +466,7 @@ bool ModuleUI::DrawMainMenuBar()
 			{
 				if (scene)
 				{
+					undo.RecordSnapshot("Crear Empty");
 					GameObject* created = scene->CreateEmptyGameObject();
 					scene->SetSelected(created);
 				}
@@ -448,6 +475,7 @@ bool ModuleUI::DrawMainMenuBar()
 			{
 				if (scene)
 				{
+					undo.RecordSnapshot("Crear Camera");
 					GameObject* created = scene->CreateCamera();
 					scene->SetSelected(created);
 				}
@@ -466,6 +494,7 @@ bool ModuleUI::DrawMainMenuBar()
 				{
 					if (scene)
 					{
+						undo.RecordSnapshot(std::string("Crear ") + GeometryGenerator::GetName(type));
 						GameObject* created = scene->CreatePrimitive(type);
 						scene->SetSelected(created);
 					}
@@ -497,6 +526,22 @@ bool ModuleUI::DrawMainMenuBar()
 	}
 
 	return continueRunning;
+}
+
+void ModuleUI::TrackSceneChanges()
+{
+	Engine& eng = Engine::GetInstance();
+	if (Scene* scene = eng.scene.get())
+	{
+		if (scene->GetSceneLoadVersion() != lastSceneLoadVersion)
+		{
+			lastSceneLoadVersion = scene->GetSceneLoadVersion();
+			undo.Clear();
+		}
+	}
+	const bool stopped = eng.IsStopped();
+	if (wasStopped && !stopped) undo.Clear();
+	wasStopped = stopped;
 }
 
 // Barra bajo el menú: escena abierta a la izquierda, Play / Pause / Step en el centro, tiempos y layout a la derecha

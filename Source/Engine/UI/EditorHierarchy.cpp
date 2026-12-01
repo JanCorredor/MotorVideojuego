@@ -149,6 +149,7 @@ void ModuleUI::DrawHierarchyPanel()
 					GameObject* droppedNode = *(GameObject**)payload->Data;
 					if (droppedNode && scene)
 					{
+						undo.RecordSnapshot("Quitar padre");
 						droppedNode->SetParent(scene->GetRoot());
 					}
 				}
@@ -261,6 +262,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 
 			if (validDrop && payload->IsDelivery())
 			{
+				undo.RecordSnapshot(dropZone == 0 ? "Reparentar" : "Reordenar");
 				if (dropZone == 0)
 				{
 					droppedNode->SetParent(node);
@@ -283,6 +285,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 				const Component* srcComp = data->sourceObject->GetComponentByType(data->type);
 				if (srcComp)
 				{
+					undo.RecordSnapshot("Copiar componente");
 					node->AddComponent(srcComp->Clone(node));
 					LOG("[UI] Componente '%s' copiado a '%s'", GetComponentTypeName(data->type), node->GetName().c_str());
 				}
@@ -300,6 +303,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		{
 			if (scene)
 			{
+				undo.RecordSnapshot("Crear Empty");
 				GameObject* child = scene->CreateEmptyGameObject(node);
 				scene->SetSelected(child);
 			}
@@ -320,6 +324,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 				{
 					if (scene)
 					{
+						undo.RecordSnapshot(std::string("Crear ") + GeometryGenerator::GetName(type));
 						GameObject* child = scene->CreatePrimitive(type, node);
 						scene->SetSelected(child);
 					}
@@ -333,6 +338,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		{
 			if (scene)
 			{
+				undo.RecordSnapshot("Duplicar");
 				if (scene->IsSelected(node)) scene->DuplicateSelection();
 				else scene->DuplicateGameObject(node);
 			}
@@ -340,6 +346,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 
 		if (copiedComponent != nullptr && ImGui::MenuItem("Paste Component"))
 		{
+			undo.RecordSnapshot("Pegar componente");
 			node->AddComponent(copiedComponent->Clone(node));
 			LOG("[UI] Componente '%s' pegado en '%s'", GetComponentTypeName(copiedComponent->GetType()), node->GetName().c_str());
 		}
@@ -350,6 +357,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		{
 			if (scene)
 			{
+				undo.RecordSnapshot("Borrar");
 				if (scene->IsSelected(node)) scene->DestroySelection();
 				else scene->DestroyGameObject(node);
 			}

@@ -171,7 +171,7 @@ void CameraComponent::Update(float dt)
     const bool shift = input->IsShift();
 
     // Una navegación solo empieza si el clic empieza dentro de la vista Scene; acaba al soltar ese botón
-    if (navMode == NavMode::None && viewportHovered)
+    if (navMode == NavMode::None && viewportHovered && !gizmoInUse)
     {
         if (input->IsMouseDown(SDL_BUTTON_RIGHT))
         {
@@ -183,7 +183,7 @@ void CameraComponent::Update(float dt)
             navMode = NavMode::Pan;
             navButton = SDL_BUTTON_MIDDLE;
         }
-        else if (alt && input->IsMouseDown(SDL_BUTTON_LEFT)) // haya o no selección
+        else if (alt && input->IsMouseDown(SDL_BUTTON_LEFT) && !gizmoHovered) // haya o no selección
         {
             navMode = NavMode::Orbit;
             navButton = SDL_BUTTON_LEFT;
@@ -279,7 +279,7 @@ void CameraComponent::Update(float dt)
     }
 
     // Rueda: zoom hacia el pivote, proporcional a la distancia (más lento cuanto más cerca)
-    if (navMode != NavMode::Fly && scroll != 0.0f && viewportHovered)
+    if (navMode != NavMode::Fly && scroll != 0.0f && viewportHovered && !gizmoInUse)
     {
         animating = false;
         distance = std::clamp(distance * std::pow(0.88f, scroll), MIN_DISTANCE, MAX_DISTANCE);

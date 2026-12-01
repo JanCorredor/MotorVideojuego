@@ -28,6 +28,10 @@ public:
 	const glm::vec3& GetRotation() const { return rotation; } // grados (Euler XYZ)
 	const glm::vec3& GetScale() const { return scale; }
 
+	// Matriz local (T * Rx * Ry * Rz * S) -> posición, rotación (grados) y escala. Conserva el signo de la escala
+	// actual (espejo). false si la matriz tiene un eje nulo o valores no finitos
+	bool DecomposeLocalMatrix(const glm::mat4& localMatrix, glm::vec3& outPosition, glm::vec3& outRotation, glm::vec3& outScale) const;
+
 	// Matriz local cacheada: solo se recalcula cuando cambia posición/rotación/escala
 	const glm::mat4& GetLocalModelMatrix() const
 	{

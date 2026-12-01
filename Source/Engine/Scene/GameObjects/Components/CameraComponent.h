@@ -52,6 +52,8 @@ public:
     void SetViewportHovered(bool hovered) { viewportHovered = hovered; }
     bool IsViewportHovered() const { return viewportHovered; }
     bool IsControllingCamera() const { return navMode != NavMode::None; }
+    // Estado del gizmo del editor en este frame: con el ratón encima o arrastrándolo, la cámara no empieza a navegar
+    void SetGizmoState(bool hovered, bool inUse) { gizmoHovered = hovered; gizmoInUse = inUse; }
 
     float fov = 45.0f;
     float nearPlane = 0.1f;
@@ -92,6 +94,8 @@ private:
 
     TransformComponent* transform = nullptr;
     bool viewportHovered = false;
+    bool gizmoHovered = false;
+    bool gizmoInUse = false;
     bool orthographic = false;
 
     NavMode navMode = NavMode::None;

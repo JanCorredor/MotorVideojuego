@@ -1,15 +1,20 @@
 // Ventanas Scene y Game del editor
 #include "ModuleUI.h"
 #include "EditorIcons.h"
+#include "EditorWidgets.h"
 #include "../Engine.h"
 #include "../Input/Input.h"
 #include "../Render/Render.h"
 #include "../Scene/Scene.h"
 #include "../Scene/GameObjects/GameObject.h"
 #include "../Scene/GameObjects/Components/CameraComponent.h"
+#include "../Scene/GameObjects/Components/TransformComponent.h"
 #include "../../Utils/Log.h"
 
 #include <imgui.h>
+#include <ImGuizmo.h>
+
+#include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -17,6 +22,9 @@
 #ifdef _DEBUG
 	#include <tracy/Tracy.hpp>
 #endif
+
+using EditorWidgets::IconTooltip;
+using EditorWidgets::ToggleButton;
 
 void ModuleUI::DrawScenePanel()
 {
@@ -51,6 +59,9 @@ void ModuleUI::DrawScenePanel()
 	}
 
 	if (render) render->SetViewportVisible(true);
+
+	DrawToolButtons();
+	ImGui::SameLine(0.0f, 12.0f);
 
 	if (camComp)
 	{
@@ -121,13 +132,18 @@ void ModuleUI::DrawScenePanel()
 		ImVec2 cursorScreenPos = ImGui::GetCursorScreenPos();
 		ImGui::Image((ImTextureID)(intptr_t)sceneTexture, viewportSize, ImVec2(0, 1), ImVec2(1, 0));
 		imageHovered = ImGui::IsItemHovered();
+		const bool imageClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+
+		// Gizmo sobre la selección: con el ratón encima o arrastrándolo, el clic no selecciona ni mueve la cámara
+		gizmoHovered = gizmoInUse = false;
+		if (camComp) DrawTransformGizmo(cursorScreenPos, viewportSize, camComp);
 
 		Input* input = Engine::GetInstance().input.get();
 		const bool altHeld = input && input->IsAlt();
 
 		// Selección por Raycast al hacer clic izquierdo sobre el viewport (sin Alt para no interferir con la órbita).
 		// Ctrl alterna, Shift añade; con modificador, un clic en el vacío no borra la selección
-		if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !altHeld && camComp && scene && input)
+		if (imageClicked && !altHeld && !gizmoHovered && !gizmoInUse && camComp && scene && input)
 		{
 			const ImVec2 mousePos = ImGui::GetMousePos();
 			GameObject* picked = camComp->PickAt(mousePos.x - cursorScreenPos.x, mousePos.y - cursorScreenPos.y, viewportSize.x, viewportSize.y);
@@ -166,6 +182,7 @@ void ModuleUI::DrawScenePanel()
 
 	if (camComp)
 	{
+		camComp->SetGizmoState(gizmoHovered, gizmoInUse);
 		bool mouseDisabledForCamera = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NoMouse) != 0;
 		if (camComp->IsControllingCamera())
 		{
@@ -183,6 +200,213 @@ void ModuleUI::DrawScenePanel()
 	}
 
 	ImGui::End();
+}
+
+void ModuleUI::DrawToolButtons()
+{
+	static const char* icons[] = { ICON_FA_HAND, ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT, ICON_FA_ARROWS_ROTATE, ICON_FA_UP_RIGHT_AND_DOWN_LEFT_FROM_CENTER, ICON_FA_VECTOR_SQUARE };
+	static const char* tips[] = { "Vista: sin gizmo (Q)", "Mover (W)", "Rotar (E)", "Escalar (R)", "Mover, rotar y escalar (Y)" };
+	for (int i = 0; i < 5; ++i)
+	{
+		ImGui::PushID(i);
+		if (ToggleButton(icons[i], static_cast<int>(currentTool) == i)) currentTool = static_cast<Tool>(i);
+		IconTooltip(tips[i]);
+		ImGui::PopID();
+		ImGui::SameLine(0.0f, 2.0f);
+	}
+
+	ImGui::SameLine(0.0f, 8.0f);
+	if (ImGui::Button(gizmoSpace == GizmoSpace::Local ? ICON_FA_CUBE " Local##Space" : ICON_FA_GLOBE " Global##Space"))
+	{
+		gizmoSpace = (gizmoSpace == GizmoSpace::Local) ? GizmoSpace::World : GizmoSpace::Local;
+	}
+	IconTooltip("Ejes del gizmo: los del objeto o los del mundo (X). Escalar usa siempre los del objeto");
+	ImGui::SameLine(0.0f, 2.0f);
+	if (ImGui::Button(pivotMode == PivotMode::Pivot ? ICON_FA_CROSSHAIRS " Pivot##Pivot" : ICON_FA_BULLSEYE " Center##Pivot"))
+	{
+		pivotMode = (pivotMode == PivotMode::Pivot) ? PivotMode::Center : PivotMode::Pivot;
+	}
+	IconTooltip("Origen del gizmo: el del objeto activo o el centro de la selección (Z). Ctrl: a pasos");
+}
+
+void ModuleUI::HandleToolShortcuts()
+{
+	// Con Scene o Hierarchy enfocadas y sin modificadores. Con el clic derecho pulsado, las letras son de la cámara
+	const ImGuiIO& io = ImGui::GetIO();
+	if (!sceneOrHierarchyFocused || io.WantTextInput || io.KeyCtrl || io.KeyAlt) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	GameObject* cameraObject = scene ? scene->GetEditorCameraObject() : nullptr;
+	const CameraComponent* camera = cameraObject ? cameraObject->GetComponent<CameraComponent>() : nullptr;
+	if (camera && camera->IsControllingCamera()) return;
+
+	if (ImGui::IsKeyPressed(ImGuiKey_Q, false)) currentTool = Tool::View;
+	if (ImGui::IsKeyPressed(ImGuiKey_W, false)) currentTool = Tool::Move;
+	if (ImGui::IsKeyPressed(ImGuiKey_E, false)) currentTool = Tool::Rotate;
+	if (ImGui::IsKeyPressed(ImGuiKey_R, false)) currentTool = Tool::Scale;
+	if (ImGui::IsKeyPressed(ImGuiKey_Y, false)) currentTool = Tool::Transform;
+	if (ImGui::IsKeyPressed(ImGuiKey_X, false)) gizmoSpace = (gizmoSpace == GizmoSpace::Local) ? GizmoSpace::World : GizmoSpace::Local;
+	if (ImGui::IsKeyPressed(ImGuiKey_Z, false)) pivotMode = (pivotMode == PivotMode::Pivot) ? PivotMode::Center : PivotMode::Pivot;
+}
+
+void ModuleUI::DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera)
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	GameObject* active = scene ? scene->GetSelected() : nullptr;
+
+	const auto finishDrag = [this]()
+	{
+		if (gizmoWasInUse)
+		{
+			undo.EndTransform();
+			gizmoWasInUse = false;
+			gizmoStartWorld.clear();
+		}
+	};
+
+	// Los objetos Static tienen el Transform bloqueado (como en el Inspector)
+	if (active == nullptr || currentTool == Tool::View || active->IsStatic())
+	{
+		finishDrag();
+		return;
+	}
+
+	std::vector<GameObject*> objects;
+	for (GameObject* object : scene->GetTopLevelSelection())
+	{
+		if (!object->IsStatic()) objects.push_back(object);
+	}
+	if (objects.empty())
+	{
+		finishDrag();
+		return;
+	}
+
+	ImGuizmo::SetOrthographic(camera->IsOrthographic());
+	ImGuizmo::SetDrawlist();
+	ImGuizmo::SetRect(imagePos.x, imagePos.y, imageSize.x, imageSize.y);
+
+	// Mismas matrices con las que se dibuja la vista Scene (aspect del framebuffer, en píxeles enteros)
+	const float aspectRatio = static_cast<float>(static_cast<int>(imageSize.x)) / static_cast<float>(static_cast<int>(imageSize.y));
+	const glm::mat4 view = camera->GetViewMatrix();
+	const glm::mat4 projection = camera->GetProjectionMatrix(aspectRatio);
+
+	ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE;
+	float snapStep = snapMove;
+	switch (currentTool)
+	{
+	case Tool::Rotate:    operation = ImGuizmo::ROTATE; snapStep = snapRotate; break;
+	case Tool::Scale:     operation = ImGuizmo::SCALE; snapStep = snapScale; break;
+	case Tool::Transform: operation = ImGuizmo::UNIVERSAL; snapStep = snapMove; break;
+	default: break;
+	}
+
+	// Sin arrastrar, la matriz del gizmo sale de la selección; arrastrando, se conserva la de ImGuizmo
+	const bool dragging = ImGuizmo::IsUsing() && gizmoWasInUse;
+	if (!dragging)
+	{
+		const glm::mat4 activeWorld = active->GetWorldMatrix();
+		glm::vec3 position = glm::vec3(activeWorld[3]);
+		if (pivotMode == PivotMode::Center)
+		{
+			AABB bounds;
+			for (GameObject* object : objects)
+			{
+				const AABB box = object->GetHierarchyAABB();
+				if (box.IsValid()) bounds.Enclose(box);
+				else bounds.Enclose(glm::vec3(object->GetWorldMatrix()[3]));
+			}
+			if (bounds.IsValid()) position = bounds.GetCenter();
+		}
+		// Orientación del objeto activo sin escala
+		glm::mat4 rotationOnly(1.0f);
+		for (int c = 0; c < 3; ++c)
+		{
+			const glm::vec3 axis = glm::vec3(activeWorld[c]);
+			const float length = glm::length(axis);
+			rotationOnly[c] = glm::vec4(length > 1e-6f ? axis / length : glm::vec3(0.0f), 0.0f);
+		}
+		rotationOnly[3] = glm::vec4(position, 1.0f);
+		gizmoMatrix = rotationOnly;
+	}
+
+	// Con el objeto detrás de la cámara no hay gizmo (ImGuizmo dejaría un clip rect abierto)
+	if (!camera->IsOrthographic() && !dragging)
+	{
+		const glm::vec4 originClip = projection * view * glm::vec4(glm::vec3(gizmoMatrix[3]), 1.0f);
+		if (originClip.w < 0.001f) return;
+	}
+
+	const bool localSpace = (gizmoSpace == GizmoSpace::Local) || (currentTool == Tool::Scale);
+	const ImGuizmo::MODE mode = localSpace ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
+	const float snapValues[3] = { snapStep, snapStep, snapStep };
+	const bool snapping = ImGui::GetIO().KeyCtrl;
+
+	const glm::mat4 matrixBeforeManipulate = gizmoMatrix;
+	const bool changed = ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection), operation, mode,
+		glm::value_ptr(gizmoMatrix), nullptr, snapping ? snapValues : nullptr);
+
+	gizmoInUse = ImGuizmo::IsUsing();
+	gizmoHovered = ImGuizmo::IsOver();
+
+	// Empieza el arrastre: entrada de Undo y matrices de partida
+	if (gizmoInUse && !gizmoWasInUse)
+	{
+		gizmoWasInUse = true;
+		gizmoStartWorld.clear();
+		for (GameObject* object : objects) gizmoStartWorld.emplace_back(static_cast<uint64_t>(object->GetUUID()), object->GetWorldMatrix());
+		// ImGuizmo puede haber aplicado ya el primer movimiento: se parte de la matriz de antes de Manipulate
+		gizmoStartMatrix = matrixBeforeManipulate;
+		const char* names[] = { "Vista", "Mover", "Rotar", "Escalar", "Transform" };
+		undo.BeginTransform(objects, names[static_cast<int>(currentTool)]);
+	}
+	else if (!gizmoInUse && gizmoWasInUse)
+	{
+		finishDrag();
+		return;
+	}
+
+	if (!changed || !gizmoInUse) return;
+
+	// delta = gizmo actual * inversa(gizmo al empezar); cada objeto pasa a delta * (su mundo al empezar), en local.
+	// Solo se escriben los canales de la herramienta: así los demás valores no acumulan error
+	const glm::mat4 delta = gizmoMatrix * glm::inverse(gizmoStartMatrix);
+	const bool movesAroundPivot = (objects.size() > 1) || (pivotMode == PivotMode::Center);
+	for (const auto& [uid, startWorld] : gizmoStartWorld)
+	{
+		GameObject* object = scene->FindByUID(uid);
+		TransformComponent* transform = object ? object->GetComponent<TransformComponent>() : nullptr;
+		if (transform == nullptr) continue;
+
+		const GameObject* parent = object->GetParent();
+		const glm::mat4 parentWorld = parent ? parent->GetWorldMatrix() : glm::mat4(1.0f);
+		const glm::mat4 local = glm::inverse(parentWorld) * (delta * startWorld);
+
+		glm::vec3 position(0.0f), rotation(0.0f), scale(1.0f);
+		if (!transform->DecomposeLocalMatrix(local, position, rotation, scale)) continue;
+
+		switch (currentTool)
+		{
+		case Tool::Move:
+			transform->SetPosition(position);
+			break;
+		case Tool::Rotate:
+			transform->SetRotation(rotation);
+			if (movesAroundPivot) transform->SetPosition(position);
+			break;
+		case Tool::Scale:
+			transform->SetScale(scale);
+			if (movesAroundPivot) transform->SetPosition(position);
+			break;
+		case Tool::Transform:
+			transform->SetPosition(position);
+			transform->SetRotation(rotation);
+			transform->SetScale(scale);
+			break;
+		default:
+			break;
+		}
+	}
+	scene->MarkSpacePartitioningDirty();
 }
 
 void ModuleUI::DrawGamePanel()

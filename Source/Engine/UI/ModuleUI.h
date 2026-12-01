@@ -2,11 +2,16 @@
 
 #include "../Module.h"
 #include "../Scene/GameObjects/Components/Component.h"
+#include "UndoSystem.h"
+#include <glm/mat4x4.hpp>
 #include <cstdint>
+#include <utility>
 #include <vector>
 #include <memory>
 
 class GameObject;
+class CameraComponent;
+struct ImVec2;
 class MeshComponent;
 class MaterialComponent;
 
@@ -31,6 +36,13 @@ private:
 	bool DrawMainMenuBar();
 	void DrawToolbar();
 	void DrawScenePanel();
+	// Herramientas de la vista Scene (Q W E R Y) y gizmo de ImGuizmo sobre la selección
+	enum class Tool { View, Move, Rotate, Scale, Transform };
+	enum class GizmoSpace { Local, World };
+	enum class PivotMode { Pivot, Center };
+	void DrawToolButtons();
+	void DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSize, CameraComponent* camera);
+	void HandleToolShortcuts();
 	void DrawGamePanel();
 	void DrawHierarchyPanel();
 	bool DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren);
@@ -49,8 +61,31 @@ private:
 	void DrawSceneFileModals();
 	void TriggerSaveScene();
 	void TriggerSaveSceneAs();
+	// Escena sustituida (cargar, nueva, Stop) o entrada en Play: el historial de Undo ya no sirve
+	void TrackSceneChanges();
+	// Undo de un widget del Inspector que edita la escena mientras se usa (arrastrar, escribir)
+	void InspectorUndoGuard(const char* name);
+	void InspectorTransformGuard(GameObject* object, const char* name); // igual, con entrada de Transform
 
 	bool resetLayout = false;
+
+	UndoSystem undo;
+	uint64_t lastSceneLoadVersion = 0;
+	bool wasStopped = true;
+
+	// Vista Scene: herramienta y gizmo
+	Tool currentTool = Tool::Move;
+	GizmoSpace gizmoSpace = GizmoSpace::World;      // X alterna Local / Global
+	PivotMode pivotMode = PivotMode::Pivot;         // Z alterna Pivot / Center
+	float snapMove = 0.25f;                         // pasos con Ctrl pulsado
+	float snapRotate = 15.0f;
+	float snapScale = 0.1f;
+	bool gizmoHovered = false;
+	bool gizmoInUse = false;
+	bool gizmoWasInUse = false;
+	std::vector<std::pair<uint64_t, glm::mat4>> gizmoStartWorld; // matrices de mundo al empezar a arrastrar
+	glm::mat4 gizmoStartMatrix = glm::mat4(1.0f);
+	glm::mat4 gizmoMatrix = glm::mat4(1.0f);
 	std::string layoutIniPath; // ImGui guarda un puntero: debe vivir mientras exista el contexto
 
 	// Estado de modales de serialización de escena (Save As / Load)

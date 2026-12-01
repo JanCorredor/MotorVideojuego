@@ -182,6 +182,7 @@ bool Scene::Load(const std::string& filePath)
 
 	currentScenePath = FileSystem::ToProjectRelativePath(resolvedScenePath);
 	sceneDirty = false;
+	++sceneLoadVersion;
 	UpdateWindowTitle();
 	return true;
 }
@@ -323,7 +324,43 @@ void Scene::RestorePlaySnapshot()
 
 	SelectByUIDs(selectionUuids, activeUuid);
 	sceneDirty = prePlaySceneDirty;
+	++sceneLoadVersion;
 	UpdateWindowTitle();
+}
+
+std::string Scene::SerializeToString() const
+{
+	try
+	{
+		return SerializeToJson(GetSceneDisplayName()).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+	}
+	catch (const std::exception& e)
+	{
+		LOG_ERROR("[Scene] No se pudo copiar la escena para el Undo: %s", e.what());
+		return std::string();
+	}
+}
+
+void Scene::RequestRestoreSnapshot(const std::string& text, const std::vector<uint64_t>& selectionUIDs, uint64_t activeUID)
+{
+	if (text.empty()) return;
+	pendingUndoText = text;
+	pendingUndoSelection = selectionUIDs;
+	pendingUndoActive = activeUID;
+	pendingUndoRestore = true;
+}
+
+void Scene::RestoreUndoSnapshot()
+{
+	const nlohmann::json root = nlohmann::json::parse(pendingUndoText, nullptr, false);
+	// Sin estado del editor: la cámara del editor se queda donde está
+	if (root.is_discarded() || !LoadFromJson(root, "copia del Undo", nlohmann::json::object()))
+	{
+		LOG_ERROR("[Scene] No se pudo restaurar la copia del Undo");
+		return;
+	}
+	SelectByUIDs(pendingUndoSelection, pendingUndoActive);
+	MarkSceneDirty();
 }
 
 void Scene::RequestLoadScene(const std::string& filePath)
@@ -350,6 +387,15 @@ void Scene::RequestRestorePlaySnapshot()
 void Scene::ProcessPendingSceneChange()
 {
 	if (!HasPendingSceneChange()) return;
+
+	// Undo: si en el mismo frame se sustituye la escena (cargar, nueva, Stop), su copia ya no sirve
+	if (pendingUndoRestore)
+	{
+		pendingUndoRestore = false;
+		if (pendingSceneChange == PendingSceneChange::None && !pendingPlayRestore) RestoreUndoSnapshot();
+		pendingUndoText.clear();
+		pendingUndoSelection.clear();
+	}
 
 	// Se copian y se limpian antes: Load y NewScene podrían pedir otro cambio
 	const PendingSceneChange change = pendingSceneChange;

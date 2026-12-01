@@ -128,7 +128,14 @@ public:
 	// Pedir otra escena saca del Play: la restauración de Stop se descarta, salvo que la carga falle.
 	void RequestLoadScene(const std::string& filePath);
 	void RequestNewScene();
-	bool HasPendingSceneChange() const { return pendingSceneChange != PendingSceneChange::None || pendingPlayRestore; }
+	bool HasPendingSceneChange() const { return pendingSceneChange != PendingSceneChange::None || pendingPlayRestore || pendingUndoRestore; }
+	// Cambia al sustituir la escena entera (cargar, nueva, Stop): el historial de Undo deja de servir
+	uint64_t GetSceneLoadVersion() const { return sceneLoadVersion; }
+
+	// Undo del editor: escena en JSON compacto y su restauración al principio del siguiente frame, con la
+	// selección dada (la cámara del editor no se mueve)
+	std::string SerializeToString() const;
+	void RequestRestoreSnapshot(const std::string& text, const std::vector<uint64_t>& selectionUIDs, uint64_t activeUID);
 
 	const std::string& GetCurrentScenePath() const { return currentScenePath; }
 	bool HasSavedScenePath() const { return !currentScenePath.empty(); }
@@ -148,6 +155,7 @@ private:
 	void ProcessPendingDestructions();
 	void ProcessPendingSceneChange();
 	void RestorePlaySnapshot();
+	void RestoreUndoSnapshot();
 	// Escena <-> JSON sin tocar ficheros. editorState: cámara del editor y selección guardadas (vacío = la cámara no cambia)
 	nlohmann::json SerializeToJson(const std::string& sceneName) const;
 	bool LoadFromJson(const nlohmann::json& root, const std::string& sourceName, const nlohmann::json& editorState);
@@ -160,6 +168,11 @@ private:
 	std::string playSnapshot;        // escena en JSON al pulsar Play (vacía fuera del Play)
 	bool pendingPlayRestore = false; // Stop pendiente de restaurarla
 	bool prePlaySceneDirty = false;
+	uint64_t sceneLoadVersion = 0;
+	std::string pendingUndoText;     // copia del Undo pendiente de restaurar
+	std::vector<uint64_t> pendingUndoSelection;
+	uint64_t pendingUndoActive = 0;
+	bool pendingUndoRestore = false;
 
 	GameObject sceneRoot;
 	std::vector<std::unique_ptr<GameObject>> sceneEntities;
