@@ -1,4 +1,8 @@
 #include "ModuleUI.h"
+#include "EditorTheme.h"
+#include "EditorIcons.h"
+#include "EditorWidgets.h"
+#include "BrandLogo.h"
 #include "../Engine.h"
 #include "../Window/Window.h"
 #include "../Input/Input.h"
@@ -22,11 +26,15 @@
 #include "../FileSystem/FileSystem.h"
 #include <string>
 
+#include <cmath>
 #include <filesystem>
 
 #ifdef _DEBUG
 	#include <tracy/Tracy.hpp>
 #endif
+
+using EditorWidgets::IconTooltip;
+using EditorWidgets::ToggleButton;
 
 namespace
 {
@@ -102,15 +110,13 @@ bool ModuleUI::Start()
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
 
-	ImGui::StyleColorsDark();
+	// Layout de las ventanas por usuario y fuera del repo (io.IniFilename apunta a este string)
+	FileSystem::CreateDirectories(FileSystem::EDITOR_STATE_DIR);
+	layoutIniPath = FileSystem::ToDiskPath(FileSystem::Join(FileSystem::EDITOR_STATE_DIR, "layout.ini"));
+	io.IniFilename = layoutIniPath.c_str();
 
-	// Con viewports, las ventanas de plataforma se ven igual que las normales
-	ImGuiStyle& style = ImGui::GetStyle();
-	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-	{
-		style.WindowRounding = 0.0f;
-		style.Colors[ImGuiCol_WindowBg].w = 1.0f;
-	}
+	EditorTheme::LoadFonts();
+	EditorTheme::ApplyUnityDark();
 
 	// Setup Platform/Renderer backends
 	ImGui_ImplSDL3_InitForOpenGL(Engine::GetInstance().window->GetWindow(), Engine::GetInstance().window->GetGLContext());
@@ -145,6 +151,9 @@ bool ModuleUI::PreUpdate()
 		io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 	}
 
+	// Tinte del modo Play (también en pausa), antes de empezar el frame
+	EditorTheme::SetPlayModeTint(!Engine::GetInstance().IsStopped());
+
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
@@ -160,10 +169,11 @@ bool ModuleUI::Update(float dt)
 #endif
 	(void)dt;
 	bool ret = DrawMainMenuBar();
+	DrawToolbar(); // antes del DockSpace: le quita su alto al área de trabajo
 
-	// DockSpace sobre todo el viewport principal
+	// DockSpace sobre todo el viewport principal (sin la X de cada grupo: las ventanas se cierran desde View)
 	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-	ImGuiID dockspace_id = ImGui::DockSpaceOverViewport(0, mainViewport);
+	ImGuiID dockspace_id = ImGui::DockSpaceOverViewport(ImGui::GetID("EditorDockSpace"), mainViewport, ImGuiDockNodeFlags_NoCloseButton);
 
 	// Disposición inicial fija mediante DockBuilder (se ejecuta la primera vez o al resetear)
 	static bool layoutInitialized = false;
@@ -176,21 +186,22 @@ bool ModuleUI::Update(float dt)
 			ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(dockspace_id, mainViewport->WorkSize);
 
+			// Inspector a la derecha a toda altura; abajo Console; Hierarchy a la izquierda; Scene y Game en pestañas
 			ImGuiID dock_main_id = dockspace_id;
-			ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.20f, nullptr, &dock_main_id);
-			ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.30f, nullptr, &dock_main_id);
-			//ImGuiID dock_right_down = ImGui::DockBuilderSplitNode(dock_right, ImGuiDir_Down, 0.45f, nullptr, &dock_right);
-			ImGuiID dock_down = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.30f, nullptr, &dock_main_id);
-			ImGuiID dock_game = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.50f, nullptr, &dock_main_id);
+			ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.24f, nullptr, &dock_main_id);
+			ImGuiID dock_down = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.34f, nullptr, &dock_main_id);
+			ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.24f, nullptr, &dock_main_id);
 
-			ImGui::DockBuilderDockWindow("Hierarchy", dock_left);
-			ImGui::DockBuilderDockWindow("Scene", dock_main_id);
-			ImGui::DockBuilderDockWindow("Game", dock_game);
-			ImGui::DockBuilderDockWindow("Console", dock_down);
-			ImGui::DockBuilderDockWindow("Inspector", dock_right);
-			ImGui::DockBuilderDockWindow("Configuration", dock_right);
+			// En cada grupo queda activa la última ventana acoplada (Scene e Inspector)
+			ImGui::DockBuilderDockWindow(EditorWindows::HIERARCHY, dock_left);
+			ImGui::DockBuilderDockWindow(EditorWindows::GAME, dock_main_id);
+			ImGui::DockBuilderDockWindow(EditorWindows::SCENE, dock_main_id);
+			ImGui::DockBuilderDockWindow(EditorWindows::CONSOLE, dock_down);
+			ImGui::DockBuilderDockWindow(EditorWindows::CONFIGURATION, dock_right);
+			ImGui::DockBuilderDockWindow(EditorWindows::INSPECTOR, dock_right);
 
 			ImGui::DockBuilderFinish(dockspace_id);
+			showScene = showGame = showHierarchy = showInspector = showConsole = showConfiguration = true;
 		}
 		layoutInitialized = true;
 		resetLayout = false;
@@ -482,100 +493,140 @@ bool ModuleUI::DrawMainMenuBar()
 			ImGui::EndMenu();
 		}
 
-		// =====================================================================
-		// BARRA DE TIME MANAGEMENT (PLAY / PAUSE / STEP / STOP + 2 CRONÓMETROS)
-		// =====================================================================
-		ImGui::Separator();
-		Engine& eng = Engine::GetInstance();
-		const SimulationState simState = eng.GetSimulationState();
+		ImGui::EndMainMenuBar();
+	}
 
-		if (simState == SimulationState::Playing)
+	return continueRunning;
+}
+
+// Barra bajo el menú: escena abierta a la izquierda, Play / Pause / Step en el centro, tiempos y layout a la derecha
+void ModuleUI::DrawToolbar()
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	Engine& eng = Engine::GetInstance();
+	Scene* scene = eng.scene.get();
+	ImGuiViewport* viewport = ImGui::GetMainViewport();
+	const ImGuiStyle& style = ImGui::GetStyle();
+	const float buttonHeight = ImGui::GetFrameHeight() + 2.0f;
+	const float height = buttonHeight + 10.0f;
+	const SimulationState simState = eng.GetSimulationState();
+
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorPalette::TOOLBAR_BG);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 5.0f));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+	if (ImGui::BeginViewportSideBar("##MainToolbar", viewport, ImGuiDir_Up, height, flags))
+	{
+		// Izquierda: escena abierta, con * si tiene cambios sin guardar
+		if (scene)
 		{
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.65f, 0.25f, 1.0f));
+			ImGui::SetCursorPosY((height - ImGui::GetFontSize()) * 0.5f);
+			ImGui::TextColored(EditorPalette::ICON_SCENE, ICON_FA_CLAPPERBOARD);
+			ImGui::SameLine();
+			ImGui::TextUnformatted(scene->GetSceneDisplayName().c_str());
+			if (scene->IsSceneDirty())
+			{
+				ImGui::SameLine(0.0f, 2.0f);
+				ImGui::TextColored(EditorPalette::LEVEL_WARNING, "*");
+				ImGui::SetItemTooltip("Cambios sin guardar");
+			}
 		}
-		if (ImGui::SmallButton(simState == SimulationState::Paused ? "> Resume" : "> Play"))
+
+		// Centro: Play / Pause / Step en posiciones absolutas (con SameLine el texto de la izquierda los descuadra)
+		const ImVec2 buttonSize(std::floor(buttonHeight * 1.45f), buttonHeight);
+		const float buttonGap = 1.0f;
+		const float groupWidth = buttonSize.x * 3.0f + buttonGap * 2.0f;
+		const float groupX = std::floor((ImGui::GetWindowWidth() - groupWidth) * 0.5f);
+		const float groupY = std::floor((height - buttonHeight) * 0.5f);
+		const auto placeButton = [&](int index)
 		{
-			eng.Play();
-		}
-		if (simState == SimulationState::Playing)
+			ImGui::SetCursorPos(ImVec2(groupX + index * (buttonSize.x + buttonGap), groupY));
+		};
+
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
+		ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.5f, 0.5f));
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2.0f);
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.20f, 0.20f, 1.0f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.28f, 0.28f, 0.28f, 1.0f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.33f, 0.33f, 0.33f, 1.0f));
+
+		// Play activo = en Play o en pausa; pulsarlo entonces hace Stop
+		const bool inPlay = (simState != SimulationState::Stopped);
+		placeButton(0);
+		if (ToggleButton(ICON_FA_PLAY "##Play", inPlay, buttonSize))
 		{
-			ImGui::PopStyleColor();
+			if (inPlay) eng.Stop();
+			else eng.Play();
 		}
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play (Ctrl+P alterna Play y Stop)");
+		IconTooltip(inPlay ? "Stop (Ctrl+P)" : "Play (Ctrl+P)");
 
 		// Pause con la escena parada empieza el Play en pausa
-		ImGui::SameLine();
-		if (simState == SimulationState::Paused)
-		{
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.75f, 0.55f, 0.15f, 1.0f));
-		}
-		if (ImGui::SmallButton("|| Pause"))
+		placeButton(1);
+		if (ToggleButton(ICON_FA_PAUSE "##Pause", simState == SimulationState::Paused, buttonSize))
 		{
 			if (simState == SimulationState::Paused) eng.Play();
 			else eng.Pause();
 		}
-		if (simState == SimulationState::Paused)
-		{
-			ImGui::PopStyleColor();
-		}
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Pause / Resume (Ctrl+Shift+P)");
+		IconTooltip("Pause / Resume (Ctrl+Shift+P)");
 
-		ImGui::SameLine();
+		placeButton(2);
 		ImGui::BeginDisabled(simState != SimulationState::Paused);
-		if (ImGui::SmallButton(">| Step"))
+		if (ImGui::Button(ICON_FA_FORWARD_STEP "##Step", buttonSize))
 		{
 			eng.Step();
 		}
 		ImGui::EndDisabled();
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Step: avanza un frame en pausa (Ctrl+Alt+P)");
+		IconTooltip("Step: avanza un frame en pausa (Ctrl+Alt+P)");
 
-		ImGui::SameLine();
-		ImGui::BeginDisabled(simState == SimulationState::Stopped);
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
-		if (ImGui::SmallButton("[] Stop"))
-		{
-			eng.Stop();
-		}
-		ImGui::PopStyleColor();
-		ImGui::EndDisabled();
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Stop (Ctrl+P)");
+		ImGui::PopStyleColor(3);
+		ImGui::PopStyleVar(3);
 
-		ImGui::SameLine();
-		ImGui::SetNextItemWidth(75.0f);
+		// Derecha: cronómetros, escala de tiempo y menú de layout. Anchos fijos para que no bailen al cambiar los números
+		const char* layoutLabel = ICON_FA_TABLE_COLUMNS "  Layout  " ICON_FA_CARET_DOWN "##LayoutMenu";
+		const float editorWidth = ImGui::CalcTextSize(ICON_FA_CLOCK " Editor: 00000.00 s").x;
+		const float gameWidth = ImGui::CalcTextSize("Game: 00000.00 s").x;
+		const float sliderWidth = 75.0f;
+		const float layoutWidth = ImGui::CalcTextSize(layoutLabel, nullptr, true).x + style.FramePadding.x * 2.0f;
+		const float gap = style.ItemSpacing.x * 2.0f;
+		float x = ImGui::GetWindowWidth() - style.WindowPadding.x - layoutWidth - sliderWidth - gameWidth - editorWidth - gap * 3.0f;
+		const float rowY = std::floor((height - ImGui::GetFrameHeight()) * 0.5f);
+
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), ICON_FA_CLOCK " Editor: %.2f s", eng.GetEditorTimeSec());
+		x += editorWidth + gap;
+
+		const ImVec4 gameTimerColor = (simState == SimulationState::Playing) ? EditorPalette::STATE_PLAY
+			: ((simState == SimulationState::Paused) ? EditorPalette::STATE_PAUSE : style.Colors[ImGuiCol_TextDisabled]);
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(gameTimerColor, "Game: %.2f s", eng.GetGameTimeSec());
+		x += gameWidth + gap;
+
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::SetNextItemWidth(sliderWidth);
 		float timeScale = eng.GetTimeScale();
 		if (ImGui::SliderFloat("##TimeScaleBar", &timeScale, 0.0f, 4.0f, "%.1fx"))
 		{
 			eng.SetTimeScale(timeScale);
 		}
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Time Scale del reloj de juego");
+		IconTooltip("Time Scale del reloj de juego");
+		x += sliderWidth + gap;
 
-		ImGui::SameLine();
-		ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "Editor: %.2f s", eng.GetEditorTimeSec());
-		ImGui::SameLine();
-		ImVec4 gameTimerColor = (simState == SimulationState::Playing)
-			? ImVec4(0.30f, 1.0f, 0.45f, 1.0f)
-			: ((simState == SimulationState::Paused) ? ImVec4(1.0f, 0.85f, 0.25f, 1.0f) : ImVec4(0.65f, 0.65f, 0.65f, 1.0f));
-		ImGui::TextColored(gameTimerColor, "| Game: %.2f s", eng.GetGameTimeSec());
-
-		if (Scene* activeScene = eng.scene.get())
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		if (ImGui::Button(layoutLabel)) ImGui::OpenPopup("LayoutPopup");
+		if (ImGui::BeginPopup("LayoutPopup"))
 		{
-			ImGui::SameLine();
-			std::string sceneBadge = "| Scene: " + activeScene->GetSceneDisplayName();
-			if (activeScene->IsSceneDirty())
-			{
-				sceneBadge += "*";
-				ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.28f, 1.0f), "%s", sceneBadge.c_str());
-			}
-			else
-			{
-				ImGui::TextColored(ImVec4(0.65f, 0.90f, 0.65f, 1.0f), "%s", sceneBadge.c_str());
-			}
+			if (ImGui::MenuItem("Default")) resetLayout = true;
+			ImGui::EndPopup();
 		}
-
-		ImGui::EndMainMenuBar();
 	}
-
-	return continueRunning;
+	ImGui::End();
+	ImGui::PopStyleVar(2);
+	ImGui::PopStyleColor();
 }
 
 bool ModuleUI::PostUpdate()
@@ -632,10 +683,17 @@ void ModuleUI::DrawAboutPanel()
 
 	if (!showAbout) return;
 
-	ImGui::SetNextWindowSize(ImVec2(520, 440), ImGuiCond_FirstUseEver);
-	if (ImGui::Begin("About MotorVideojuego", &showAbout))
+	ImGui::SetNextWindowSize(ImVec2(520, 520), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin(ICON_FA_CIRCLE_INFO "  About MotorVideojuego###About", &showAbout))
 	{
 		const auto& hw = Engine::GetInstance().GetHardwareMetrics();
+
+		// Logo animado y nombre del motor
+		const float logoSize = 72.0f;
+		const ImVec2 logoPos = ImGui::GetCursorScreenPos();
+		BrandLogo::Widget(logoSize, static_cast<float>(ImGui::GetTime()));
+		BrandLogo::DrawWordmark(ImGui::GetWindowDrawList(), ImVec2(logoPos.x + logoSize + 12.0f, logoPos.y + logoSize * 0.18f), 34.0f);
+		ImGui::Spacing();
 
 		ImGui::TextColored(ImVec4(0.35f, 0.8f, 1.0f, 1.0f), "MotorVideojuego 3D Engine");
 		ImGui::SameLine();

@@ -29,6 +29,7 @@ public:
 private:
 	void RenderUI();
 	bool DrawMainMenuBar();
+	void DrawToolbar();
 	void DrawScenePanel();
 	void DrawGamePanel();
 	void DrawHierarchyPanel();
@@ -50,6 +51,7 @@ private:
 	void TriggerSaveSceneAs();
 
 	bool resetLayout = false;
+	std::string layoutIniPath; // ImGui guarda un puntero: debe vivir mientras exista el contexto
 
 	// Estado de modales de serialización de escena (Save As / Load)
 	bool openSaveSceneAsPopup = false;

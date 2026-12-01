@@ -1,5 +1,6 @@
 // Ventana Inspector del editor (GameObjects y sus componentes)
 #include "ModuleUI.h"
+#include "EditorIcons.h"
 #include "EditorDragDrop.h"
 #include "EditorWidgets.h"
 #include "../Engine.h"
@@ -32,9 +33,24 @@
 
 using EditorDragDrop::ComponentDragPayload;
 using EditorWidgets::GetComponentTypeName;
+using EditorWidgets::FlatButton;
+using EditorWidgets::IconTooltip;
 
 namespace
 {
+	// Icono y color de cada componente en su cabecera
+	void GetComponentIcon(ComponentType type, const char*& icon, ImVec4& color)
+	{
+		switch (type)
+		{
+		case COMPONENT_TRANSFORM: icon = ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT; color = ImVec4(0.75f, 0.75f, 0.75f, 1.0f); break;
+		case COMPONENT_MESH:      icon = ICON_FA_CUBE; color = EditorPalette::ICON_MESH; break;
+		case COMPONENT_MATERIAL:  icon = ICON_FA_PALETTE; color = ImVec4(0.85f, 0.55f, 0.95f, 1.0f); break;
+		case COMPONENT_CAMERA:    icon = ICON_FA_VIDEO; color = EditorPalette::ICON_CAMERA; break;
+		default:                  icon = ICON_FA_PUZZLE_PIECE; color = EditorPalette::ICON_NEUTRAL; break;
+		}
+	}
+
 	// Helper para alinear etiquetas y campos vec3 uniformemente en tablas
 	bool DrawVec3Control(const char* label, glm::vec3& values, float speed = 0.1f)
 	{
@@ -60,7 +76,7 @@ void ModuleUI::DrawInspectorPanel()
 
 	if (!showInspector) return;
 
-	if (ImGui::Begin("Inspector", &showInspector))
+	if (ImGui::Begin(EditorWindows::INSPECTOR, &showInspector))
 	{
 		Scene* scene = Engine::GetInstance().scene.get();
 		GameObject* selectedGameObject = scene ? scene->GetSelected() : nullptr;
@@ -234,40 +250,21 @@ void ModuleUI::DrawInspectorPanel()
 
 				ImGui::PushID((int)compType);
 
-				// Checkbox de activación para componentes que no sean Transform
-				if (targetComp && compType != COMPONENT_TRANSFORM)
-				{
-					bool compActive = targetComp->IsActive();
-					if (ImGui::Checkbox("##CompActive", &compActive))
-					{
-						if (compActive) targetComp->Enable();
-						else targetComp->Disable();
-
-						if (compType == COMPONENT_MESH)
-						{
-							for (MeshComponent* m : meshesToInspect)
-							{
-								if (compActive) m->Enable();
-								else m->Disable();
-							}
-							if (scene) scene->MarkSpacePartitioningDirty();
-						}
-						else if (compType == COMPONENT_MATERIAL)
-						{
-							for (MaterialComponent* m : materialsToInspect)
-							{
-								if (compActive) m->Enable();
-								else m->Disable();
-							}
-						}
-					}
-					ImGui::SameLine();
-				}
-
-				bool headerOpen = ImGui::CollapsingHeader(
-					GetComponentTypeName(compType),
-					ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap
-				);
+				// Cabecera: barra a todo el ancho que pliega el componente. La casilla, el icono, el nombre, los botones
+				// y el menú se dibujan encima después, para que arrastrar y el menú contextual sigan siendo de la barra
+				const float headerStartX = ImGui::GetCursorScreenPos().x;
+				ImGui::PushStyleColor(ImGuiCol_Header, EditorPalette::RAISED);
+				ImGui::PushStyleColor(ImGuiCol_HeaderHovered, EditorPalette::RAISED_HOVERED);
+				ImGui::PushStyleColor(ImGuiCol_HeaderActive, EditorPalette::RAISED_ACTIVE);
+				ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 4.0f));
+				ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+				bool headerOpen = ImGui::TreeNodeEx("##ComponentHeader",
+					ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth |
+					ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_FramePadding, "%s", "");
+				ImGui::PopStyleVar(2);
+				ImGui::PopStyleColor(3);
+				const ImVec2 headerMin = ImGui::GetItemRectMin();
+				const ImVec2 headerMax = ImGui::GetItemRectMax();
 
 				// Drag & Drop Source en la cabecera del componente (para mover de orden o arrastrar a otro GameObject)
 				if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
@@ -337,35 +334,83 @@ void ModuleUI::DrawInspectorPanel()
 					ImGui::EndPopup();
 				}
 
-				// Botones rápidos alineados a la derecha en la cabecera: [^] [v] [C] [P] [X]
+				// Dentro de la barra: casilla de activo, icono y nombre
+				const float headerHeight = headerMax.y - headerMin.y;
+				float headerX = headerMin.x + ImGui::GetTreeNodeToLabelSpacing();
+				if (targetComp && compType != COMPONENT_TRANSFORM)
+				{
+					ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, 1.0f));
+					const float box = ImGui::GetFrameHeight();
+					ImGui::SetCursorScreenPos(ImVec2(headerX, headerMin.y + (headerHeight - box) * 0.5f));
+					bool compActive = targetComp->IsActive();
+					if (ImGui::Checkbox("##CompActive", &compActive))
+					{
+						if (compActive) targetComp->Enable();
+						else targetComp->Disable();
+
+						if (compType == COMPONENT_MESH)
+						{
+							for (MeshComponent* m : meshesToInspect)
+							{
+								if (compActive) m->Enable();
+								else m->Disable();
+							}
+							if (scene) scene->MarkSpacePartitioningDirty();
+						}
+						else if (compType == COMPONENT_MATERIAL)
+						{
+							for (MaterialComponent* m : materialsToInspect)
+							{
+								if (compActive) m->Enable();
+								else m->Disable();
+							}
+						}
+					}
+					ImGui::PopStyleVar();
+					headerX += box + 6.0f;
+				}
+				const char* compIcon = nullptr;
+				ImVec4 compIconColor;
+				GetComponentIcon(compType, compIcon, compIconColor);
+				ImDrawList* headerDrawList = ImGui::GetWindowDrawList();
+				const float headerTextY = headerMin.y + (headerHeight - ImGui::GetFontSize()) * 0.5f;
+				headerDrawList->AddText(ImVec2(headerX, headerTextY), ImGui::GetColorU32(compIconColor), compIcon);
+				headerX += ImGui::CalcTextSize(compIcon).x + 6.0f;
+				headerDrawList->AddText(ImVec2(headerX, headerTextY), ImGui::GetColorU32(ImGuiCol_Text), GetComponentTypeName(compType));
+
+				// Botones rápidos a la derecha: subir, bajar, copiar, pegar (si lo copiado es de este tipo), quitar y menú
 				const bool canRemove = (compType != COMPONENT_TRANSFORM);
 				const bool canPasteHere = (copiedComponent != nullptr && copiedComponent->GetType() == compType);
-				float buttonsWidth = 72.0f + (canPasteHere ? 22.0f : 0.0f) + (canRemove ? 22.0f : 0.0f);
-				float availWidth = ImGui::GetWindowContentRegionMax().x;
-				ImGui::SameLine( std::max(140.0f, availWidth - buttonsWidth) );
+				const float iconSize = headerHeight - 4.0f;
+				const ImVec2 iconButton(iconSize, iconSize);
+				const int buttonCount = 4 + (canPasteHere ? 1 : 0) + (canRemove ? 1 : 0);
+				const float buttonsX = std::max(headerX + 60.0f, headerMax.x - buttonCount * (iconSize + 1.0f) - 1.0f);
+				ImGui::SetCursorScreenPos(ImVec2(buttonsX, headerMin.y + 2.0f));
+				ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
 
 				ImGui::BeginDisabled(compIdx == 0);
-				if (ImGui::SmallButton("^"))
+				if (FlatButton(ICON_FA_ARROW_UP "##MoveUp", iconButton))
 				{
 					selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx - 1]);
 					orderChangedOrRemoved = true;
 				}
-				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Mover arriba");
+				IconTooltip("Mover arriba");
 				ImGui::EndDisabled();
 
-				ImGui::SameLine(0.0f, 2.0f);
+				ImGui::SameLine();
 				ImGui::BeginDisabled(compIdx + 1 >= visibleComponents.size());
-				if (ImGui::SmallButton("v"))
+				if (FlatButton(ICON_FA_ARROW_DOWN "##MoveDown", iconButton))
 				{
 					selectedGameObject->SwapComponentOrder(compType, visibleComponents[compIdx + 1]);
 					orderChangedOrRemoved = true;
 				}
-				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Mover abajo");
+				IconTooltip("Mover abajo");
 				ImGui::EndDisabled();
 
-				ImGui::SameLine(0.0f, 2.0f);
+				ImGui::SameLine();
 				ImGui::BeginDisabled(targetComp == nullptr);
-				if (ImGui::SmallButton("C"))
+				if (FlatButton(ICON_FA_COPY "##Copy", iconButton))
 				{
 					if (targetComp)
 					{
@@ -373,33 +418,45 @@ void ModuleUI::DrawInspectorPanel()
 						LOG("[UI] Componente '%s' copiado al portapapeles", GetComponentTypeName(compType));
 					}
 				}
-				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Copiar componente");
+				IconTooltip("Copiar componente");
 				ImGui::EndDisabled();
 
 				if (canPasteHere)
 				{
-					ImGui::SameLine(0.0f, 2.0f);
-					if (ImGui::SmallButton("P"))
+					ImGui::SameLine();
+					if (FlatButton(ICON_FA_PASTE "##Paste", iconButton))
 					{
 						pasteComponentToSelected(copiedComponent.get());
 						orderChangedOrRemoved = true;
 					}
-					if (ImGui::IsItemHovered()) ImGui::SetTooltip("Pegar valores del componente");
+					IconTooltip("Pegar valores del componente");
 				}
 
 				if (canRemove)
 				{
-					ImGui::SameLine(0.0f, 2.0f);
-					ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
-					ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.85f, 0.25f, 0.25f, 1.0f));
-					if (ImGui::SmallButton("X"))
+					ImGui::SameLine();
+					ImGui::PushStyleColor(ImGuiCol_Text, EditorPalette::LEVEL_ERROR);
+					const bool removeClicked = FlatButton(ICON_FA_TRASH_CAN "##Remove", iconButton);
+					ImGui::PopStyleColor();
+					if (removeClicked)
 					{
 						removeComponentFromSelected(compType);
 						orderChangedOrRemoved = true;
 					}
-					ImGui::PopStyleColor(2);
-					if (ImGui::IsItemHovered()) ImGui::SetTooltip("Eliminar componente");
+					IconTooltip("Eliminar componente");
 				}
+
+				ImGui::SameLine();
+				if (FlatButton(ICON_FA_ELLIPSIS_VERTICAL "##ComponentMenu", iconButton))
+				{
+					ImGui::OpenPopup("ComponentHeaderContextMenu");
+				}
+				IconTooltip("Más opciones");
+				ImGui::PopStyleVar(2);
+
+				// El componente sigue debajo de la barra
+				ImGui::SetCursorScreenPos(ImVec2(headerStartX, headerMax.y));
+				ImGui::Dummy(ImVec2(0.0f, 0.0f));
 
 				if (orderChangedOrRemoved)
 				{

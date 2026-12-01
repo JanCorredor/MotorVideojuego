@@ -1,5 +1,6 @@
 // Ventanas Configuration y Z-Buffer del editor
 #include "ModuleUI.h"
+#include "EditorIcons.h"
 #include "../Engine.h"
 #include "../Window/Window.h"
 #include "../Input/Input.h"
@@ -32,7 +33,7 @@ void ModuleUI::DrawConfigurationPanel()
 
 	if (!showConfiguration) return;
 
-	if (ImGui::Begin("Configuration", &showConfiguration))
+	if (ImGui::Begin(EditorWindows::CONFIGURATION, &showConfiguration))
 	{
 		if (ImGui::BeginTabBar("ConfigurationTabBar", ImGuiTabBarFlags_None))
 		{
@@ -605,7 +606,7 @@ void ModuleUI::DrawDepthBufferPanel()
 	if (!rs.showDepthBuffer) return;
 
 	bool open = rs.showDepthBuffer;
-	if (ImGui::Begin("Z-Buffer Visualizer", &open))
+	if (ImGui::Begin(ICON_FA_LAYER_GROUP "  Z-Buffer###Z-Buffer Visualizer", &open))
 	{
 		unsigned int depthTexture = render->GetDepthTexture();
 

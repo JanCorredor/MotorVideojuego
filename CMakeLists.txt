@@ -98,6 +98,13 @@ if(WIN32)
         COMMAND_EXPAND_LISTS
     )
 
+    # Recursos del editor (fuentes) junto al ejecutable
+    add_custom_command(TARGET MotorVideojuego POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+            ${CMAKE_CURRENT_SOURCE_DIR}/EditorResources
+            $<TARGET_FILE_DIR:MotorVideojuego>/EditorResources
+    )
+
     # Asegura la ruta para la depuración en Visual Studio
     set_target_properties(MotorVideojuego PROPERTIES
         VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MotorVideojuego>;%PATH%"

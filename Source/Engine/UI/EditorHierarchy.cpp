@@ -1,11 +1,14 @@
 // Ventana Hierarchy del editor
 #include "ModuleUI.h"
+#include "EditorIcons.h"
 #include "EditorDragDrop.h"
 #include "EditorWidgets.h"
 #include "../Engine.h"
 #include "../Render/Primitives/GeometryGenerator.h"
 #include "../Scene/Scene.h"
 #include "../Scene/GameObjects/GameObject.h"
+#include "../Scene/GameObjects/Components/MeshComponent.h"
+#include "../Scene/GameObjects/Components/CameraComponent.h"
 #include "../../Utils/Log.h"
 
 #include <imgui.h>
@@ -21,6 +24,30 @@
 using EditorDragDrop::ComponentDragPayload;
 using EditorWidgets::GetComponentTypeName;
 
+namespace
+{
+	// Icono según lo que es el objeto: cámara, grupo o modelo (sin malla y con hijos), vacío o malla
+	void GetObjectIcon(const GameObject* node, const char*& icon, ImVec4& color)
+	{
+		icon = ICON_FA_CUBE;
+		color = ImVec4(0.75f, 0.75f, 0.75f, 1.0f);
+		if (node->GetComponent<CameraComponent>() != nullptr)
+		{
+			icon = ICON_FA_VIDEO;
+			color = EditorPalette::ICON_CAMERA;
+		}
+		else if (node->GetComponent<MeshComponent>() == nullptr && !node->GetChildren().empty())
+		{
+			icon = ICON_FA_CUBES;
+			color = ImVec4(0.55f, 0.75f, 0.95f, 1.0f);
+		}
+		else if (node->GetComponent<MeshComponent>() == nullptr)
+		{
+			color = ImVec4(0.60f, 0.60f, 0.60f, 1.0f);
+		}
+	}
+}
+
 void ModuleUI::DrawHierarchyPanel()
 {
 #ifdef _DEBUG
@@ -29,7 +56,7 @@ void ModuleUI::DrawHierarchyPanel()
 
 	if (!showHierarchy) return;
 
-	if (ImGui::Begin("Hierarchy", &showHierarchy))
+	if (ImGui::Begin(EditorWindows::HIERARCHY, &showHierarchy))
 	{
 		if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
 		{
@@ -143,7 +170,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 	Scene* currentScene = Engine::GetInstance().scene.get();
 	hierarchyRows.push_back((uint64_t)node->GetUUID());
 
-	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;
+	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
 	if (currentScene && currentScene->IsSelected(node))
 	{
 		flags |= ImGuiTreeNodeFlags_Selected;
@@ -160,17 +187,21 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		ImGui::SetNextItemOpen(true, ImGuiCond_Always);
 	}
 
+	// La fila se crea sin texto y el icono + nombre se pintan encima (el último item sigue siendo la fila)
+	const ImVec2 rowPos = ImGui::GetCursorScreenPos();
+	bool nodeOpen = ImGui::TreeNodeEx((void*)node, flags, "%s", "");
+
+	const char* icon = ICON_FA_CUBE;
+	ImVec4 iconColor;
+	GetObjectIcon(node, icon, iconColor);
+	ImVec4 nameColor = ImGui::GetStyleColorVec4(ImGuiCol_Text);
 	if (!node->IsActive())
 	{
-		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
+		nameColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+		iconColor = ImVec4(iconColor.x * 0.6f, iconColor.y * 0.6f, iconColor.z * 0.6f, 1.0f);
 	}
-
-	bool nodeOpen = ImGui::TreeNodeEx((void*)node, flags, "%s", node->GetName().c_str());
-
-	if (!node->IsActive())
-	{
-		ImGui::PopStyleColor();
-	}
+	const ImVec2 labelPos(rowPos.x + ImGui::GetTreeNodeToLabelSpacing(), rowPos.y + ImGui::GetStyle().FramePadding.y);
+	EditorIcons::DrawIconLabel(labelPos, icon, iconColor, node->GetName().c_str(), nameColor);
 
 	// Si acabamos de seleccionar este objeto (por ejemplo haciendo clic en él en la vista 3D Scene), asegurar que sea visible en Hierarchy
 	if (scrollToSelectedInHierarchy && selected == node)

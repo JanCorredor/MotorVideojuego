@@ -50,7 +50,7 @@ namespace
 	std::string EditorStatePath(const std::string& scenePath)
 	{
 		if (!FileSystem::IsInsideFolder(scenePath, FileSystem::ASSETS_DIR)) return std::string();
-		return FileSystem::Join(FileSystem::Join(FileSystem::LIBRARY_DIR, "EditorState"), FileSystem::Normalize(scenePath) + ".json");
+		return FileSystem::Join(FileSystem::EDITOR_STATE_DIR, FileSystem::Normalize(scenePath) + ".json");
 	}
 
 	nlohmann::json ReadEditorState(const std::string& scenePath)

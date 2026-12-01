@@ -17,6 +17,8 @@ namespace
 {
 	std::string projectRoot = ".";
 	fs::path absoluteRoot; // Se calcula una vez en Init() para no resolverla en cada conversión
+	std::string engineResourcesDir;
+	bool engineResourcesSearched = false;
 
 	// UTF-8 con '/', igual que lo que lee fs::u8path
 	std::string PathToString(const fs::path& path)
@@ -148,6 +150,46 @@ namespace
 
 namespace FileSystem
 {
+	std::string GetExecutableDir()
+	{
+		const char* basePath = SDL_GetBasePath();
+		return basePath ? Normalize(basePath) + "/" : std::string();
+	}
+
+	const std::string& GetEngineResourcesDir()
+	{
+		if (engineResourcesSearched) return engineResourcesDir;
+		engineResourcesSearched = true;
+
+		// Junto al exe (la build la copia allí), sus padres (el repo) y el directorio de trabajo
+		std::vector<fs::path> candidates;
+		const std::string exeDir = GetExecutableDir();
+		if (!exeDir.empty())
+		{
+			try
+			{
+				const fs::path dir = fs::u8path(exeDir);
+				candidates.push_back(dir);
+				candidates.push_back(dir / "..");
+				candidates.push_back(dir / ".." / "..");
+			}
+			catch (...) {}
+		}
+		candidates.push_back(fs::path("."));
+		candidates.push_back(fs::path(".."));
+
+		for (const fs::path& candidate : candidates)
+		{
+			if (DirectoryExistsOnDisk(candidate / ENGINE_RESOURCES_DIR))
+			{
+				engineResourcesDir = PathToString((candidate / ENGINE_RESOURCES_DIR).lexically_normal());
+				break;
+			}
+		}
+		if (engineResourcesDir.empty()) LOG_WARNING("[FileSystem] No se encontró la carpeta '%s' del motor", ENGINE_RESOURCES_DIR);
+		return engineResourcesDir;
+	}
+
 	bool Init()
 	{
 		// Orden: directorio de trabajo, su padre (VS ejecuta desde build/) y la carpeta del exe con sus padres

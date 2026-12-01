@@ -1,5 +1,6 @@
 // Ventanas Scene y Game del editor
 #include "ModuleUI.h"
+#include "EditorIcons.h"
 #include "../Engine.h"
 #include "../Input/Input.h"
 #include "../Render/Render.h"
@@ -35,7 +36,7 @@ void ModuleUI::DrawScenePanel()
 		return;
 	}
 
-	bool visible = ImGui::Begin("Scene", &showScene);
+	bool visible = ImGui::Begin(EditorWindows::SCENE, &showScene);
 	if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
 	{
 		sceneOrHierarchyFocused = true;
@@ -198,7 +199,7 @@ void ModuleUI::DrawGamePanel()
 		return;
 	}
 
-	bool visible = ImGui::Begin("Game", &showGame);
+	bool visible = ImGui::Begin(EditorWindows::GAME, &showGame);
 	if (!visible)
 	{
 		if (render) render->SetGameViewportVisible(false);

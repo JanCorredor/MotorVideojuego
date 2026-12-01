@@ -1,5 +1,6 @@
 // Ventana Console del editor
 #include "ModuleUI.h"
+#include "EditorIcons.h"
 #include "../FileSystem/FileSystem.h"
 #include "../../Utils/Log.h"
 
@@ -36,7 +37,7 @@ void ModuleUI::DrawConsolePanel()
 
 	if (!showConsole) return;
 
-	if (!ImGui::Begin("Console", &showConsole))
+	if (!ImGui::Begin(EditorWindows::CONSOLE, &showConsole))
 	{
 		ImGui::End();
 		return;
@@ -45,7 +46,7 @@ void ModuleUI::DrawConsolePanel()
 	LogSystem& logSys = LogSystem::GetInstance();
 
 	// 1. Barra de herramientas superior
-	if (ImGui::Button("Clear"))
+	if (ImGui::Button(ICON_FA_TRASH_CAN " Clear"))
 	{
 		logSys.Clear();
 		selectedLogIndex = -1;
@@ -63,7 +64,7 @@ void ModuleUI::DrawConsolePanel()
 
 	// Filtro de búsqueda por texto
 	ImGui::SetNextItemWidth(160.0f);
-	if (ImGui::InputTextWithHint("##ConsoleSearch", "Buscar...", consoleFilter, sizeof(consoleFilter)))
+	if (ImGui::InputTextWithHint("##ConsoleSearch", ICON_FA_MAGNIFYING_GLASS " Buscar...", consoleFilter, sizeof(consoleFilter)))
 	{
 		consoleFilterDirty = true;
 	}
@@ -82,9 +83,9 @@ void ModuleUI::DrawConsolePanel()
 	ImGui::SameLine();
 
 	// Filtros por Categoría con Contadores
-	ImVec4 infoColor = showInfo ? ImVec4(0.35f, 0.75f, 1.0f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+	ImVec4 infoColor = showInfo ? EditorPalette::LEVEL_INFO : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
 	ImGui::PushStyleColor(ImGuiCol_Text, infoColor);
-	std::string infoLabel = "[i] Info (" + std::to_string(logSys.GetInfoCount()) + ")";
+	std::string infoLabel = ICON_FA_CIRCLE_INFO " Info (" + std::to_string(logSys.GetInfoCount()) + ")";
 	if (ImGui::SmallButton(infoLabel.c_str()))
 	{
 		showInfo = !showInfo;
@@ -93,9 +94,9 @@ void ModuleUI::DrawConsolePanel()
 	ImGui::PopStyleColor();
 	ImGui::SameLine();
 
-	ImVec4 warnColor = showWarnings ? ImVec4(1.0f, 0.82f, 0.25f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+	ImVec4 warnColor = showWarnings ? EditorPalette::LEVEL_WARNING : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
 	ImGui::PushStyleColor(ImGuiCol_Text, warnColor);
-	std::string warnLabel = "[!] Warn (" + std::to_string(logSys.GetWarningCount()) + ")";
+	std::string warnLabel = ICON_FA_TRIANGLE_EXCLAMATION " Warn (" + std::to_string(logSys.GetWarningCount()) + ")";
 	if (ImGui::SmallButton(warnLabel.c_str()))
 	{
 		showWarnings = !showWarnings;
@@ -104,9 +105,9 @@ void ModuleUI::DrawConsolePanel()
 	ImGui::PopStyleColor();
 	ImGui::SameLine();
 
-	ImVec4 errColor = showErrors ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+	ImVec4 errColor = showErrors ? EditorPalette::LEVEL_ERROR : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
 	ImGui::PushStyleColor(ImGuiCol_Text, errColor);
-	std::string errLabel = "[X] Error (" + std::to_string(logSys.GetErrorCount()) + ")";
+	std::string errLabel = ICON_FA_CIRCLE_XMARK " Error (" + std::to_string(logSys.GetErrorCount()) + ")";
 	if (ImGui::SmallButton(errLabel.c_str()))
 	{
 		showErrors = !showErrors;
@@ -173,20 +174,20 @@ void ModuleUI::DrawConsolePanel()
 		if (!logSys.GetEntry(item.logIndex, entry)) continue;
 
 		ImVec4 textColor;
-		const char* typeTag = "[INFO]";
+		const char* typeTag = ICON_FA_CIRCLE_INFO;
 		switch (entry.type)
 		{
 		case LogType::Info:
-			textColor = ImVec4(0.85f, 0.85f, 0.85f, 1.0f);
-			typeTag = "[INFO]";
+			textColor = EditorPalette::LEVEL_INFO;
+			typeTag = ICON_FA_CIRCLE_INFO;
 			break;
 		case LogType::Warning:
-			textColor = ImVec4(1.0f, 0.82f, 0.25f, 1.0f);
-			typeTag = "[WARN]";
+			textColor = EditorPalette::LEVEL_WARNING;
+			typeTag = ICON_FA_TRIANGLE_EXCLAMATION;
 			break;
 		case LogType::Error:
-			textColor = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
-			typeTag = "[ERR ]";
+			textColor = EditorPalette::LEVEL_ERROR;
+			typeTag = ICON_FA_CIRCLE_XMARK;
 			break;
 		}
 
