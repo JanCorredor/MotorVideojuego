@@ -9,7 +9,7 @@
 				"Transform": {
 					"active": true,
 					"position": [
-						9999.0,
+						0.0,
 						0.0,
 						0.0
 					],
@@ -9537,6 +9537,90 @@
 			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 15946616686053956043
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh"
+			],
+			"components": {
+				"Mesh": {
+					"active": true,
+					"mesh": 5
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						223.03126525878906,
+						28.825590133666992,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						146.25357055664063,
+						146.25357055664063,
+						146.25357055664063
+					]
+				}
+			},
+			"name": "Pyramid",
+			"parent": 0,
+			"static": false,
+			"uid": 6947853717902676407
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						0.0,
+						1.0
+					],
+					"texture": 0,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 5
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						1.062552809715271,
+						0.6128407716751099,
+						-1.6700408458709717
+					],
+					"rotation": [
+						-155.59262084960938,
+						1.3667899370193481,
+						179.37986755371094
+					],
+					"scale": [
+						2.7899999618530273,
+						2.7899999618530273,
+						2.7899999618530273
+					]
+				}
+			},
+			"name": "Name",
+			"parent": 6947853717902676407,
+			"static": true,
+			"uid": 359466398821108118
 		}
 	],
 	"name": "Testing",
