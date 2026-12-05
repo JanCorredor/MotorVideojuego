@@ -11,12 +11,11 @@
 					"active": true,
 					"far": 500.0,
 					"fov": 45.0,
-					"mouseSensitivity": 0.10000000149011612,
-					"movementSpeed": 5.0,
+					"frustumCulling": true,
 					"near": 0.10000000149011612,
-					"orbitDistance": 5.0,
-					"pitch": 0.0,
-					"yaw": -90.0
+					"orthoSize": 5.0,
+					"orthographic": false,
+					"targetDisplay": 0
 				},
 				"Transform": {
 					"active": true,
@@ -57,9 +56,9 @@
 						0.0
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -136,9 +135,9 @@
 						0.0
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -149,7 +148,7 @@
 			},
 			"name": "City_building_004",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 10586391012471812110
 		},
 		{
@@ -185,9 +184,9 @@
 						2.121072952832037e-07
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -198,7 +197,7 @@
 			},
 			"name": "City_building_001",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 5665665614759993728
 		},
 		{
@@ -234,9 +233,9 @@
 						-1.5106878663573298e-06
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -247,7 +246,7 @@
 			},
 			"name": "City_building_007",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 7886386515368976256
 		},
 		{
@@ -381,9 +380,9 @@
 						0.0
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						0.9966352581977844,
@@ -479,9 +478,9 @@
 						-1.5106878663573298e-06
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -541,7 +540,7 @@
 			},
 			"name": "City_building_013",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 13771597503548226962
 		},
 		{
@@ -590,7 +589,7 @@
 			},
 			"name": "City_building_014",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 2196326251135790553
 		},
 		{
@@ -639,7 +638,7 @@
 			},
 			"name": "City_building_016",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 14162621601192417466
 		},
 		{
@@ -737,7 +736,7 @@
 			},
 			"name": "City_building_022",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 5558280441544219810
 		},
 		{
@@ -773,9 +772,9 @@
 						-1.5106878663573298e-06
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -835,7 +834,7 @@
 			},
 			"name": "City_building_024",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 8644909838591027005
 		},
 		{
@@ -920,9 +919,9 @@
 						-9.383451811117993e-07
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -969,9 +968,9 @@
 						0.0
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -1031,7 +1030,7 @@
 			},
 			"name": "City_building_030",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 849041010354536109
 		},
 		{
@@ -1116,9 +1115,9 @@
 						0.0
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -1129,7 +1128,7 @@
 			},
 			"name": "City_building_032",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 15104820721279422326
 		},
 		{
@@ -1165,9 +1164,9 @@
 						5.014607040720875e-07
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -1178,7 +1177,7 @@
 			},
 			"name": "City_building_033",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 6160395089842453364
 		},
 		{
@@ -1263,9 +1262,9 @@
 						-9.383451811117993e-07
 					],
 					"rotation": [
-						-0.0,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
@@ -1325,7 +1324,7 @@
 			},
 			"name": "City_building_036",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 17569325793672249960
 		},
 		{
@@ -1576,7 +1575,7 @@
 	],
 	"name": "Street",
 	"spacePartitioning": {
-		"maxDepth": 5,
+		"maxDepth": 8,
 		"maxObjectsPerNode": 1
 	},
 	"version": 3

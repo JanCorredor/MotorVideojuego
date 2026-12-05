@@ -1,46 +1,34 @@
 {
 	"gameObjects": [
 		{
-			"active": false,
+			"active": true,
 			"componentOrder": [
-				"Transform",
-				"Camera"
+				"Transform"
 			],
 			"components": {
-				"Camera": {
-					"active": true,
-					"far": 500.0,
-					"fov": 45.0,
-					"frustumCulling": true,
-					"near": 0.10000000149011612,
-					"orthoSize": 5.0,
-					"orthographic": false,
-					"targetDisplay": 0
-				},
 				"Transform": {
 					"active": true,
 					"position": [
+						9999.0,
 						0.0,
-						2.0,
-						7.0
+						0.0
 					],
 					"rotation": [
-						-10.000000953674316,
 						0.0,
-						-0.0
+						0.0,
+						0.0
 					],
 					"scale": [
 						1.0,
-						0.9999999403953552,
-						0.9999999403953552
+						1.0,
+						1.0
 					]
 				}
 			},
-			"mainCamera": true,
-			"name": "Main Camera",
+			"name": "GameObject",
 			"parent": 0,
 			"static": false,
-			"uid": 11405455030016019490
+			"uid": 15145457855974811581
 		},
 		{
 			"active": true,
@@ -68,7 +56,7 @@
 				}
 			},
 			"name": "Street environment_V01",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 1316477271999811816
 		},
@@ -1575,6 +1563,55 @@
 		{
 			"active": true,
 			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						0.9647058844566345
+					],
+					"texture": 1194178713442053923,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						-51.76444625854492,
+						33.74686050415039,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						15.0,
+						15.0,
+						15.0
+					]
+				}
+			},
+			"name": "Cube (1) (1) (1) (1)",
+			"parent": 15145457855974811581,
+			"static": false,
+			"uid": 3200750616384138496
+		},
+		{
+			"active": true,
+			"componentOrder": [
 				"Transform"
 			],
 			"components": {
@@ -1588,7 +1625,7 @@
 					"rotation": [
 						-0.0,
 						0.0,
-						-180.0
+						180.0
 					],
 					"scale": [
 						1.0,
@@ -1598,7 +1635,7 @@
 				}
 			},
 			"name": "Street environment_V01 (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 15010680714682084094
 		},
@@ -3123,12 +3160,12 @@
 					"scale": [
 						1.0,
 						1.0,
-						1.0
+						0.9999999403953552
 					]
 				}
 			},
 			"name": "Street environment_V01 (2)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 18341636288982727709
 		},
@@ -4646,19 +4683,19 @@
 						-45.0
 					],
 					"rotation": [
-						-0.0,
+						-180.0,
 						-90.0,
-						-90.0
+						90.0
 					],
 					"scale": [
+						0.9999999403953552,
 						1.0,
-						1.0,
-						1.0
+						0.9999999403953552
 					]
 				}
 			},
 			"name": "Street environment_V01 (2) (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 5991133783761012446
 		},
@@ -6176,19 +6213,19 @@
 						45.0
 					],
 					"rotation": [
-						-0.0,
+						-180.0,
 						90.0,
-						-90.0
+						90.0
 					],
 					"scale": [
+						0.9999999403953552,
 						1.0,
-						1.0,
-						1.0
+						0.9999999403953552
 					]
 				}
 			},
 			"name": "Street environment_V01 (2) (1) (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 9214650913543028175
 		},
@@ -7713,12 +7750,12 @@
 					"scale": [
 						1.0,
 						1.0,
-						1.0
+						0.9999999403953552
 					]
 				}
 			},
 			"name": "Street environment_V01 (2) (2)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 17782688133540360142
 		},
@@ -9267,7 +9304,7 @@
 				}
 			},
 			"name": "Cube",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 10662174562464527019
 		},
@@ -9316,7 +9353,7 @@
 				}
 			},
 			"name": "Cube (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 13108410121510184740
 		},
@@ -9365,7 +9402,7 @@
 				}
 			},
 			"name": "Cube (1) (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 17424171745367521146
 		},
@@ -9414,7 +9451,7 @@
 				}
 			},
 			"name": "Cube (1) (1) (1)",
-			"parent": 0,
+			"parent": 15145457855974811581,
 			"static": false,
 			"uid": 11112149981194497436
 		},
@@ -9422,33 +9459,66 @@
 			"active": true,
 			"componentOrder": [
 				"Transform",
-				"Mesh",
-				"Material"
+				"Camera"
 			],
 			"components": {
-				"Material": {
+				"Camera": {
 					"active": true,
-					"checkerboard": false,
-					"color": [
-						1.0,
-						1.0,
-						1.0,
-						0.9647058844566345
-					],
-					"texture": 1194178713442053923,
-					"useTexture": true,
-					"usingMissingTexture": false
-				},
-				"Mesh": {
-					"active": true,
-					"mesh": 1
+					"far": 500.0,
+					"fov": 45.0,
+					"frustumCulling": true,
+					"near": 0.10000000149011612,
+					"orthoSize": 5.0,
+					"orthographic": false,
+					"targetDisplay": 0
 				},
 				"Transform": {
 					"active": true,
 					"position": [
-						-51.76444625854492,
-						33.74686050415039,
-						0.0
+						4.400000095367432,
+						2.0,
+						7.0
+					],
+					"rotation": [
+						-10.000000953674316,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						0.9999998807907104,
+						0.9999998807907104
+					]
+				}
+			},
+			"name": "Main Camera",
+			"parent": 15145457855974811581,
+			"static": false,
+			"uid": 11405455030016019490
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Camera"
+			],
+			"components": {
+				"Camera": {
+					"active": true,
+					"far": 500.0,
+					"fov": 45.0,
+					"frustumCulling": true,
+					"near": 0.10000000149011612,
+					"orthoSize": 35.29999923706055,
+					"orthographic": true,
+					"targetDisplay": 1
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.30000001192092896,
+						46.0,
+						15.100000381469727
 					],
 					"rotation": [
 						0.0,
@@ -9456,16 +9526,17 @@
 						0.0
 					],
 					"scale": [
-						15.0,
-						15.0,
-						15.0
+						1.0,
+						1.0,
+						1.0
 					]
 				}
 			},
-			"name": "Cube (1) (1) (1) (1)",
-			"parent": 0,
+			"mainCamera": true,
+			"name": "Camera",
+			"parent": 15145457855974811581,
 			"static": false,
-			"uid": 3200750616384138496
+			"uid": 15946616686053956043
 		}
 	],
 	"name": "Testing",
