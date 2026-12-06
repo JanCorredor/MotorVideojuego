@@ -4,7 +4,7 @@
 		"flipY": false,
 		"magFilter": 1,
 		"maxSize": 2048,
-		"minFilter": 2,
+		"minFilter": 1,
 		"wrapMode": 0
 	},
 	"metaVersion": 1,

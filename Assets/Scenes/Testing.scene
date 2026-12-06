@@ -9587,11 +9587,11 @@
 					"color": [
 						1.0,
 						1.0,
-						0.0,
+						1.0,
 						1.0
 					],
-					"texture": 0,
-					"useTexture": false,
+					"texture": 5066700087421610907,
+					"useTexture": true,
 					"usingMissingTexture": false
 				},
 				"Mesh": {
@@ -9621,6 +9621,262 @@
 			"parent": 6947853717902676407,
 			"static": true,
 			"uid": 359466398821108118
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						24.4727783203125,
+						0.0,
+						-84.48648834228516
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						0.009999999776482582,
+						0.009999999776482582,
+						0.009999999776482582
+					]
+				}
+			},
+			"name": "HeavyTF2_2018",
+			"parent": 0,
+			"static": false,
+			"uid": 10012076820073520315
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "HEAVY_TF2",
+			"parent": 10012076820073520315,
+			"static": false,
+			"uid": 2945052599046294990
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 15894694108005180762,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 15946606492511696444
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "HEAVY_TF2",
+			"parent": 2945052599046294990,
+			"static": false,
+			"uid": 938276088076761340
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 9349372467176215869,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 14275092101713795120
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "HEAVY_TF2 (1)",
+			"parent": 2945052599046294990,
+			"static": false,
+			"uid": 4925407248819679365
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 3026633298484842727,
+					"useTexture": false,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 13634347022732234617
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "HEAVY_TF2 (2)",
+			"parent": 2945052599046294990,
+			"static": false,
+			"uid": 6040199133403870503
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 5930928721500671907,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 16778051568479453410
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"scale": [
+						1.0,
+						1.0,
+						1.0
+					]
+				}
+			},
+			"name": "HEAVY_TF2 (3)",
+			"parent": 2945052599046294990,
+			"static": false,
+			"uid": 999814806541913677
 		}
 	],
 	"name": "Testing",
