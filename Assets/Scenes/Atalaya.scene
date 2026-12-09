@@ -11,12 +11,11 @@
 					"active": true,
 					"far": 500.0,
 					"fov": 45.0,
-					"mouseSensitivity": 0.10000000149011612,
-					"movementSpeed": 5.0,
+					"frustumCulling": true,
 					"near": 0.10000000149011612,
-					"orbitDistance": 5.0,
-					"pitch": 0.0,
-					"yaw": -90.0
+					"orthoSize": 5.0,
+					"orthographic": false,
+					"targetDisplay": 0
 				},
 				"Transform": {
 					"active": true,
