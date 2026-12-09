@@ -239,11 +239,10 @@ void ModuleUI::DrawConfigurationPanel()
 					rnd->SetSettings(rs);
 				}
 
-				// Subapartado para Grid y Central Axis
+				// Subapartado para la rejilla
 				ImGui::Spacing();
-				ImGui::SeparatorText("Grid & Origin Axis");
+				ImGui::SeparatorText("Grid");
 				settingsChanged |= ImGui::Checkbox("Mostrar Rejilla (Plano XZ)", &rs.showGrid);
-				settingsChanged |= ImGui::Checkbox("Mostrar Ejes Centrales (X: Rojo, Y: Verde, Z: Azul)", &rs.showAxis);
 				settingsChanged |= ImGui::SliderFloat("Tamaño de celda", &rs.gridCellSize, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
 				settingsChanged |= ImGui::SliderFloat("Distancia de fundido", &rs.gridFadeScale, 0.25f, 4.0f, "x%.2f");
 

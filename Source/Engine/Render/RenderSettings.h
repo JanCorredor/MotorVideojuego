@@ -36,9 +36,8 @@ struct RenderSettings
 	bool highlightSelection = true;   // contorno del GameObject seleccionado
 	glm::vec3 outlineColor = glm::vec3(1.0f, 0.6f, 0.1f);
 
-	// Rejilla de referencia en el plano XZ y eje de coordenadas en el origen
+	// Rejilla de referencia en el plano XZ
 	bool showGrid = true;
-	bool showAxis = true;
 	float gridCellSize = 1.0f;  // lado de la celda pequeña (cerca del suelo)
 	float gridFadeScale = 1.0f; // multiplica la distancia a la que se desvanece
 

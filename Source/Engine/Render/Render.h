@@ -45,8 +45,6 @@ public:
 	bool IsGridEnabled() const { return settings.showGrid; }
 	void SetGridEnabled(bool enabled) { settings.showGrid = enabled; }
 
-	bool IsAxisEnabled() const { return settings.showAxis; }
-	void SetAxisEnabled(bool enabled) { settings.showAxis = enabled; }
 
 	// Framebuffer de la escena
 	unsigned int GetFramebufferID() const { return framebuffer; }
@@ -167,13 +165,8 @@ private:
 		int fadeOrigin = -1, fadeDistance = -1, lodHeight = -1, cellSize = -1;
 	} gu;
 
-	unsigned int axisVAO = 0;
-	unsigned int axisVBO = 0;
-	int axisVertexCount = 0;
-
-	void CreateGridAndAxisBuffers();
-	void DestroyGridAndAxisBuffers();
-	void DrawGridAndAxis(const glm::mat4& view, const glm::mat4& projection);
+	void CreateGridResources();
+	void DestroyGridResources();
 	void DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection);
 
 	// Gizmos de la vista Scene: líneas con color por vértice en un solo buffer y una sola llamada de dibujo

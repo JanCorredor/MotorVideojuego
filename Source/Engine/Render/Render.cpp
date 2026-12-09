@@ -361,7 +361,7 @@ bool Render::Start() {
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	// Inicializar geometría persistente de Grid y Axis
-	CreateGridAndAxisBuffers();
+	CreateGridResources();
 
 	int width = Engine::GetInstance().window->GetWidth();
 	int height = Engine::GetInstance().window->GetHeight();
@@ -376,7 +376,7 @@ bool Render::Start() {
 	return true;
 }
 
-void Render::CreateGridAndAxisBuffers()
+void Render::CreateGridResources()
 {
 	// Rejilla infinita: un cuadrado a pantalla completa; cada píxel deshace vista y proyección y corta el rayo con el
 	// plano. Las líneas miden ~1 píxel (fwidth), el espaciado (1, 10, 100...) depende de la distancia y se desvanecen
@@ -455,60 +455,12 @@ void Render::CreateGridAndAxisBuffers()
 	gu.lodHeight = glGetUniformLocation(gridProgram, "lodHeight");
 	gu.cellSize = glGetUniformLocation(gridProgram, "cellSize");
 
-	// Ejes divididos en Negativo y Positivo (Escalados a 5.0)
-	std::vector<float> axisVerts = {
-		// --- EJE X ---
-		-5.0f, 0.0005f, 0.0f,   // 0: X Negativo (Inicio)
-		 0.0f, 0.0005f, 0.0f,   // 1: X Centro
-		 0.0f, 0.0005f, 0.0f,   // 2: X Centro
-		 5.0f, 0.0005f, 0.0f,   // 3: X Positivo (Fin)
-
-		 // --- EJE Y ---
-		  0.0f,  0.0f,   0.0f,   // 4: Y Centro (Origen)
-		  0.0f,  5.0f,   0.0f,   // 5: Y Positivo (Fin)
-
-		  // --- EJE Z ---
-		   0.0f, 0.0005f, -5.0f,  // 6: Z Negativo (Inicio)
-		   0.0f, 0.0005f,  0.0f,  // 7: Z Centro
-		   0.0f, 0.0005f,  0.0f,  // 8: Z Centro
-		   0.0f, 0.0005f,  5.0f,  // 9: Z Positivo (Fin)
-
-		   // --- MARCAS / FLECHAS EN LOS EXTREMOS POSITIVOS (Proporcionales) ---
-		   // Flecha X+ (punta en 5.0, base en 4.5)
-			5.0f, 0.0005f,  0.0f,    4.5f, 0.0005f,  0.25f,
-			5.0f, 0.0005f,  0.0f,    4.5f, 0.0005f, -0.25f,
-
-			// Flecha Y+ (punta en 5.0, base en 4.5)
-			 0.0f,  5.0f,    0.0f,    0.25f,  4.5f,   0.0f,
-			 0.0f,  5.0f,    0.0f,   -0.25f,  4.5f,   0.0f,
-
-			 // Flecha Z+ (punta en 5.0, base en 4.5)
-			  0.0f, 0.0005f,  5.0f,    0.25f, 0.0005f,  4.5f,
-			  0.0f, 0.0005f,  5.0f,   -0.25f, 0.0005f,  4.5f
-	};
-
-	axisVertexCount = static_cast<int>(axisVerts.size() / 3);
-
-	glGenVertexArrays(1, &axisVAO);
-	glGenBuffers(1, &axisVBO);
-	glBindVertexArray(axisVAO);
-	glBindBuffer(GL_ARRAY_BUFFER, axisVBO);
-	glBufferData(GL_ARRAY_BUFFER, axisVerts.size() * sizeof(float), axisVerts.data(), GL_STATIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-	glBindVertexArray(0);
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-	LOG("[Render] Grid infinita (shader) y Axis (%d vértices) creados", axisVertexCount);
+	LOG("[Render] Grid infinita (shader) creada");
 }
 
-void Render::DestroyGridAndAxisBuffers()
+void Render::DestroyGridResources()
 {
 	if (gridProgram != 0) { glDeleteProgram(gridProgram); gridProgram = 0; }
-
-	if (axisVBO != 0) { glDeleteBuffers(1, &axisVBO); axisVBO = 0; }
-	if (axisVAO != 0) { glDeleteVertexArrays(1, &axisVAO); axisVAO = 0; }
-	axisVertexCount = 0;
 }
 
 void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection)
@@ -576,49 +528,6 @@ void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection
 	glDepthFunc(GL_LESS);
 	glDisable(GL_BLEND);
 	if (settings.cullFace) glEnable(GL_CULL_FACE);
-}
-
-void Render::DrawGridAndAxis(const glm::mat4& view, const glm::mat4& projection)
-{
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	if (settings.showGrid) DrawInfiniteGrid(view, projection);
-	if (!settings.showAxis || axisVAO == 0) return;
-
-	glUseProgram(lineShaderProgram);
-	glUniformMatrix4fv(lu.view, 1, GL_FALSE, glm::value_ptr(view));
-	glUniformMatrix4fv(lu.projection, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniformMatrix4fv(lu.model, 1, GL_FALSE, glm::value_ptr(glm::mat4(1.0f)));
-
-	glEnable(GL_DEPTH_TEST);
-	glBindVertexArray(axisVAO);
-
-	// --- EJE X ---
-	glLineWidth(2.5f);
-	// X Positivo (Rojo brillante)
-	glUniform3f(lu.color, 0.95f, 0.22f, 0.22f);
-	glDrawArrays(GL_LINES, 2, 2);
-
-	// --- EJE Y (Ya es solo positivo) ---
-	// Y Positivo (Verde brillante)
-	glUniform3f(lu.color, 0.22f, 0.95f, 0.22f);
-	glDrawArrays(GL_LINES, 4, 2);
-
-	// --- EJE Z ---
-	glLineWidth(2.5f);
-	// Z Positivo (Azul brillante)
-	glUniform3f(lu.color, 0.25f, 0.55f, 1.0f);
-	glDrawArrays(GL_LINES, 8, 2);
-
-	// --- FLECHAS DE LOS EXTREMOS POSITIVOS ---
-	glLineWidth(2.0f);
-	glUniform3f(lu.color, 1.0f, 1.0f, 1.0f);
-	glDrawArrays(GL_LINES, 10, 12);
-
-	glBindVertexArray(0);
-	glLineWidth(1.0f);
 }
 
 void Render::SetViewportSize(int width, int height)
@@ -982,10 +891,10 @@ void Render::RenderScene()
 	}
 
 	// -------------------------------------------------------------------------
-	// Grid, Axis, Debug (contorno y normales) y gizmos (AABB, frustum, Octree, rayo)
+	// Grid, Debug (contorno y normales) y gizmos (AABB, frustum, Octree, rayo)
 	// -------------------------------------------------------------------------
 
-	DrawGridAndAxis(view, projection);
+	if (settings.showGrid) DrawInfiniteGrid(view, projection);
 	DrawDebug(view, projection);
 	DrawSceneGizmos(projection * view);
 
@@ -1009,7 +918,7 @@ bool Render::CleanUp()
 {
 	DestroyFramebuffer();
 	DestroyGameFramebuffer();
-	DestroyGridAndAxisBuffers();
+	DestroyGridResources();
 
 	if (debugVBO != 0) { glDeleteBuffers(1, &debugVBO); debugVBO = 0; }
 	if (debugVAO != 0) { glDeleteVertexArrays(1, &debugVAO); debugVAO = 0; }
@@ -1030,7 +939,7 @@ bool Render::CleanUp()
 	if (singleColorShaderProgram != 0) { glDeleteProgram(singleColorShaderProgram); singleColorShaderProgram = 0; }
 	if (gizmoProgram != 0) { glDeleteProgram(gizmoProgram); gizmoProgram = 0; }
 
-	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración, Grid y Axis)");
+	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración y Grid)");
 	return true;
 }
 

@@ -44,7 +44,7 @@ También vale `BuildProject.bat`. El ejecutable queda en `build/Debug/MotorVideo
 
 ### Render
 - OpenGL 4.6 con modos Shaded, Wireframe y Shaded Wireframe, iluminación, test de profundidad y face culling.
-- Rejilla infinita, con tamaño de celda y distancia de fundido ajustables, y ejes en el origen.
+- Rejilla infinita, con tamaño de celda y distancia de fundido ajustables.
 - Gizmos de depuración: AABB (verde si la Main Camera lo ve, rojo si no), caja de la selección, frustum, nodos del Octree y rayo del picking.
 - Cámaras de juego en perspectiva u ortográficas, con frustum culling propio y display de destino. La vista Game muestra el display elegido.
 

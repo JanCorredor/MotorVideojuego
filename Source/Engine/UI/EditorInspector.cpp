@@ -584,9 +584,11 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 
 		// Escala proporcional: el botón se ve pulsado mientras está activa
 		ImGui::TableSetColumnIndex(1);
-		if (scaleLinked) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+		// Se guarda antes del botón: si el clic lo cambia, el Pop debe seguir emparejado con el Push
+		const bool linkHighlighted = scaleLinked;
+		if (linkHighlighted) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
 		if (ImGui::Button(scaleLinked ? ICON_FA_LINK : ICON_FA_LINK_SLASH, ImVec2(-1.0f, 0.0f))) scaleLinked = !scaleLinked;
-		if (scaleLinked) ImGui::PopStyleColor();
+		if (linkHighlighted) ImGui::PopStyleColor();
 		IconTooltip(scaleLinked ? "Escala proporcional: activada" : "Escala proporcional: desactivada");
 
 		ImGui::TableSetColumnIndex(2);

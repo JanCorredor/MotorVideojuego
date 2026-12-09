@@ -299,7 +299,6 @@ void ModuleUI::DrawSceneToolbar(CameraComponent* camera)
 		bool changed = false;
 		ImGui::SeparatorText("Rejilla");
 		changed |= ImGui::Checkbox("Rejilla", &rs.showGrid);
-		changed |= ImGui::Checkbox("Ejes", &rs.showAxis);
 		ImGui::SetNextItemWidth(140.0f);
 		changed |= ImGui::SliderFloat("Tamaño de celda", &rs.gridCellSize, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
 		ImGui::SetNextItemWidth(140.0f);
