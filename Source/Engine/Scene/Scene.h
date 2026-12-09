@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <array>
+#include <cstdint>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -97,6 +98,8 @@ public:
 
 	// Space Partitioning (Octree para objetos Static)
 	void MarkSpacePartitioningDirty() { spacePartitioningDirty = true; }
+	// Tras mover un objeto: solo hace falta reconstruir si él o algún descendiente es Static
+	void MarkSpacePartitioningDirty(const GameObject* moved);
 	void RebuildSpacePartitioning();
 	const Octree& GetOctree() const { return octree; }
 	// Sin Octree, los Static se prueban uno a uno como los demás (para comparar)
@@ -181,6 +184,7 @@ private:
 
 	Octree octree;
 	bool spacePartitioningDirty = true;
+	size_t loggedOctreeObjects = SIZE_MAX, loggedOctreeNodes = SIZE_MAX; // solo se avisa si cambia el árbol
 	bool useOctree = true;
 	int treeMaxObjectsPerNode = 1;
 	int treeMaxDepth = 5;

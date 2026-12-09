@@ -406,6 +406,7 @@ void Render::CreateGridAndAxisBuffers()
 	uniform vec3 fadeOrigin;
 	uniform float fadeDistance;
 	uniform float lodHeight;    // distancia al plano: decide el espaciado
+	uniform float cellSize;     // espaciado base de la rejilla
 
 	float GridLine(vec2 coord, float spacing)
 	{
@@ -432,12 +433,12 @@ void Render::CreateGridAndAxisBuffers()
 		gl_FragDepth = (clip.z / clip.w) * 0.5 + 0.5;
 
 		// Espaciado 10^n, mezclado suavemente con el nivel siguiente
-		float lod = max(0.0, log(max(lodHeight, 1e-3)) / log(10.0) - 0.35);
-		float spacing = pow(10.0, floor(lod));
+		float lod = max(0.0, log(max(lodHeight / cellSize, 1e-3)) / log(10.0) - 0.35);
+		float spacing = cellSize * pow(10.0, floor(lod));
 		float blend = fract(lod);
 
 		float dist = length(p - fadeOrigin);
-		float minorFade = 1.0 - smoothstep(fadeDistance * 0.08, fadeDistance * 0.35, dist);
+		float minorFade = 1.0 - smoothstep(fadeDistance * 0.15, fadeDistance * 0.6, dist);
 		float minor = GridLine(coord, spacing) * (1.0 - blend) * minorFade;
 		float major = GridLine(coord, spacing * 10.0);
 		float alpha = max(minor * 0.30, major * 0.50) * (1.0 - smoothstep(fadeDistance * 0.35, fadeDistance, dist));
@@ -452,6 +453,7 @@ void Render::CreateGridAndAxisBuffers()
 	gu.fadeOrigin = glGetUniformLocation(gridProgram, "fadeOrigin");
 	gu.fadeDistance = glGetUniformLocation(gridProgram, "fadeDistance");
 	gu.lodHeight = glGetUniformLocation(gridProgram, "lodHeight");
+	gu.cellSize = glGetUniformLocation(gridProgram, "cellSize");
 
 	// Ejes divididos en Negativo y Positivo (Escalados a 5.0)
 	std::vector<float> axisVerts = {
@@ -532,15 +534,18 @@ void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection
 	float fadeDistance = 0.0f;
 	if (camera->IsOrthographic())
 	{
-		lodHeight = halfHeight * 1.5f;
+		// Unas 20 celdas pequeñas en el alto de la vista; con 1,5 x el alto quedaban una o dos líneas al alejarse
+		lodHeight = halfHeight * 0.45f;
+		// El fundido se mide dentro del plano: el pivote puede estar lejos de él en la dirección de la vista
 		fadeOrigin = camera->GetPivot();
-		fadeDistance = std::max(halfHeight * 12.0f, 20.0f);
+		if (planeAxis == 0) fadeOrigin.y = 0.0f; else if (planeAxis == 1) fadeOrigin.z = 0.0f; else fadeOrigin.x = 0.0f;
+		fadeDistance = std::max(halfHeight * 16.0f, 20.0f) * settings.gridFadeScale;
 	}
 	else
 	{
 		const float planeCoord = (planeAxis == 0) ? cameraPos.y : ((planeAxis == 1) ? cameraPos.z : cameraPos.x);
 		lodHeight = std::abs(planeCoord);
-		fadeDistance = std::clamp(std::max(lodHeight, camera->GetOrbitDistance()) * 25.0f, 30.0f, std::max(camera->farPlane, 30.0f));
+		fadeDistance = std::clamp(std::max(lodHeight, camera->GetOrbitDistance()) * 25.0f * settings.gridFadeScale, 10.0f, std::max(camera->farPlane, 30.0f));
 	}
 
 	const glm::mat4 viewProjection = projection * view;
@@ -551,6 +556,7 @@ void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection
 	glUniform3fv(gu.fadeOrigin, 1, glm::value_ptr(fadeOrigin));
 	glUniform1f(gu.fadeDistance, fadeDistance);
 	glUniform1f(gu.lodHeight, lodHeight);
+	glUniform1f(gu.cellSize, std::max(settings.gridCellSize, 0.01f));
 
 	// Transparente, con test de profundidad pero sin escribirla
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

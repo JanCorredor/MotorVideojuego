@@ -84,8 +84,10 @@ void ModuleUI::DrawHierarchyPanel()
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-FLT_MIN);
 		ImGui::InputTextWithHint("##HierarchySearch", ICON_FA_MAGNIFYING_GLASS " Buscar", hierarchySearch, sizeof(hierarchySearch));
+		ImGui::SetItemTooltip("Sin distinguir mayúsculas. Varias palabras separadas por comas; \"-texto\" excluye.");
 		ImGui::Separator();
-		const std::string searchLower = FileSystem::ToLower(hierarchySearch);
+		// Mismo formato que el filtro de Add Component: "casa,-ventana"
+		const ImGuiTextFilter searchFilter(hierarchySearch);
 
 		if (scene)
 		{
@@ -102,7 +104,7 @@ void ModuleUI::DrawHierarchyPanel()
 			}
 
 			GameObject* root = scene->GetRoot();
-			if (root && !searchLower.empty())
+			if (root && searchFilter.IsActive())
 			{
 				// Búsqueda: lista plana (en orden de la jerarquía) con los objetos cuyo nombre contiene el texto
 				std::stack<GameObject*> pending;
@@ -113,7 +115,7 @@ void ModuleUI::DrawHierarchyPanel()
 					GameObject* node = pending.top();
 					pending.pop();
 					if (!node) continue;
-					if (FileSystem::ToLower(node->GetName()).find(searchLower) != std::string::npos) DrawHierarchyNode(node, selected, false);
+					if (searchFilter.PassFilter(node->GetName().c_str())) DrawHierarchyNode(node, selected, false);
 					const std::vector<GameObject*>& children = node->GetChildren();
 					for (size_t i = children.size(); i > 0; --i) pending.push(children[i - 1]);
 				}
@@ -181,7 +183,7 @@ void ModuleUI::DrawHierarchyPanel()
 			if (scene && ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift)
 			{
 				scene->ClearSelection();
-				renamingUID = 0;
+				CommitRename();
 			}
 			if (ImGui::BeginPopupContextItem("HierarchyEmptyContext"))
 			{
@@ -196,7 +198,7 @@ void ModuleUI::DrawHierarchyPanel()
 					if (droppedNode && scene)
 					{
 						undo.RecordSnapshot("Quitar padre");
-						droppedNode->SetParent(scene->GetRoot());
+						for (GameObject* object : DraggedHierarchyObjects(droppedNode)) object->SetParent(scene->GetRoot());
 					}
 				}
 				if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
@@ -254,7 +256,8 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		pendingOpenState.erase(pendingOpen);
 	}
 	const ImVec2 rowPos = ImGui::GetCursorScreenPos();
-	bool nodeOpen = ImGui::TreeNodeEx((void*)node, flags, "%s", "");
+	// El ID es el UID y no el puntero: deshacer recrea los objetos y así no se pliegan
+	bool nodeOpen = ImGui::TreeNodeEx((void*)(uintptr_t)uid, flags, "%s", "");
 	if (nodeOpen && hasChildren) openHierarchyNodes.insert(uid);
 	else openHierarchyNodes.erase(uid);
 	const bool renaming = (renamingUID == uid);
@@ -281,8 +284,25 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		scrollToSelectedInHierarchy = false;
 	}
 
-	// 1. Selección con clic izquierdo (si no se ha pulsado únicamente la flecha para plegar/desplegar)
+	// 1. Selección con clic izquierdo (si no se ha pulsado únicamente la flecha para plegar/desplegar).
+	// Un clic sin modificadores sobre una fila ya seleccionada entre varias se decide al soltar: así se puede arrastrar
+	// toda la selección; si no se arrastró, queda solo esa fila
+	Scene* rowScene = Engine::GetInstance().scene.get();
+	const ImGuiIO& rowIO = ImGui::GetIO();
+	bool selectRow = false;
 	if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+	{
+		const bool keepForDrag = rowScene && !rowIO.KeyCtrl && !rowIO.KeyShift && rowScene->IsSelected(node) && rowScene->GetSelection().size() > 1;
+		if (keepForDrag) pendingHierarchyClickUID = uid;
+		else selectRow = true;
+	}
+	if (pendingHierarchyClickUID == uid && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+	{
+		const float threshold = rowIO.MouseDragThreshold;
+		selectRow = rowIO.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < threshold * threshold;
+		pendingHierarchyClickUID = 0;
+	}
+	if (selectRow)
 	{
 		if (Engine::GetInstance().scene)
 		{
@@ -291,7 +311,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 			expandToSelectedInHierarchy = false;
 			scrollToSelectedInHierarchy = false;
 		}
-		if (renamingUID != 0 && renamingUID != uid) renamingUID = 0;
+		if (renamingUID != 0 && renamingUID != uid) CommitRename();
 	}
 	// Doble clic: encuadrar en la vista Scene (desplegar es la flecha)
 	if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
@@ -308,7 +328,9 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 	if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
 	{
 		ImGui::SetDragDropPayload("HIERARCHY_GAMEOBJECT", &node, sizeof(GameObject*));
-		ImGui::Text("Mover '%s'", node->GetName().c_str());
+		const size_t draggedCount = DraggedHierarchyObjects(node).size();
+		if (draggedCount > 1) ImGui::Text("Mover %zu objetos", draggedCount);
+		else ImGui::Text("Mover '%s'", node->GetName().c_str());
 		ImGui::EndDragDropSource();
 	}
 
@@ -331,7 +353,9 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT", dropFlags))
 		{
 			GameObject* droppedNode = *(GameObject**)payload->Data;
-			const bool validDrop = droppedNode && droppedNode != node && !node->IsDescendantOf(droppedNode);
+			const std::vector<GameObject*> moved = droppedNode ? DraggedHierarchyObjects(droppedNode) : std::vector<GameObject*>();
+			bool validDrop = !moved.empty();
+			for (const GameObject* object : moved) validDrop = validDrop && object != node && !node->IsDescendantOf(object);
 
 			if (validDrop && dropZone != 0)
 			{
@@ -344,15 +368,24 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 				undo.RecordSnapshot(dropZone == 0 ? "Reparentar" : "Reordenar");
 				if (dropZone == 0)
 				{
-					droppedNode->SetParent(node);
+					for (GameObject* object : moved) object->SetParent(node);
 				}
-				else if (droppedNode->SetParent(node->GetParent()))
+				else
 				{
-					// Al sacarlo de su posición, los hermanos que tenía detrás suben un puesto
-					const int droppedIndex = droppedNode->GetSiblingIndex();
-					int insertIndex = node->GetSiblingIndex() + (dropZone > 0 ? 1 : 0);
-					if (droppedIndex < insertIndex) insertIndex -= 1;
-					droppedNode->SetSiblingIndex(insertIndex);
+					// Cada uno va justo detrás del anterior, conservando el orden de las filas
+					const GameObject* anchor = node;
+					int side = dropZone;
+					for (GameObject* object : moved)
+					{
+						if (!object->SetParent(node->GetParent())) continue;
+						// Al sacarlo de su posición, los hermanos que tenía detrás suben un puesto
+						const int droppedIndex = object->GetSiblingIndex();
+						int insertIndex = anchor->GetSiblingIndex() + (side > 0 ? 1 : 0);
+						if (droppedIndex < insertIndex) insertIndex -= 1;
+						object->SetSiblingIndex(insertIndex);
+						anchor = object;
+						side = 1;
+					}
 				}
 			}
 		}
@@ -490,12 +523,7 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		}
 		else if (enter || deactivated)
 		{
-			if (renameBuffer[0] != '\0' && node->GetName() != renameBuffer)
-			{
-				undo.RecordSnapshot("Renombrar");
-				node->SetName(renameBuffer);
-			}
-			renamingUID = 0;
+			CommitRename();
 		}
 		ImGui::SetCursorScreenPos(cursorAfter);
 		ImGui::Dummy(ImVec2(0.0f, 0.0f));
@@ -574,6 +602,37 @@ void ModuleUI::BeginRename(GameObject* object)
 	strncpy_s(renameBuffer, sizeof(renameBuffer), object->GetName().c_str(), _TRUNCATE);
 	renameFocusPending = true;
 	showHierarchy = true;
+}
+
+// Lo que se arrastra en la Hierarchy: toda la selección (sin los que ya van dentro de otro seleccionado) si la fila
+// arrastrada está seleccionada; si no, solo esa fila. En el orden en que se ven las filas
+std::vector<GameObject*> ModuleUI::DraggedHierarchyObjects(GameObject* dropped) const
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene == nullptr || dropped == nullptr || !scene->IsSelected(dropped) || scene->GetSelection().size() < 2) return { dropped };
+
+	std::vector<GameObject*> objects = scene->GetTopLevelSelection();
+	auto rowOf = [this](const GameObject* object)
+	{
+		const auto it = std::find(previousHierarchyRows.begin(), previousHierarchyRows.end(), (uint64_t)object->GetUUID());
+		return (size_t)(it - previousHierarchyRows.begin());
+	};
+	std::stable_sort(objects.begin(), objects.end(), [&](const GameObject* a, const GameObject* b) { return rowOf(a) < rowOf(b); });
+	return objects;
+}
+
+// Aplica el nombre escrito (Enter, perder el foco o clic en otra fila) y termina el renombrado
+void ModuleUI::CommitRename()
+{
+	if (renamingUID == 0) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	GameObject* object = scene ? scene->FindByUID(renamingUID) : nullptr;
+	if (object && renameBuffer[0] != '\0' && object->GetName() != renameBuffer)
+	{
+		undo.RecordSnapshot("Renombrar");
+		object->SetName(renameBuffer);
+	}
+	renamingUID = 0;
 }
 
 // Flechas: arriba / abajo cambian de fila (Shift amplía); derecha despliega o baja al primer hijo; izquierda pliega o

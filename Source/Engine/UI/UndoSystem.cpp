@@ -44,8 +44,8 @@ void UndoSystem::ApplyTransforms(const std::vector<TransformState>& states)
 		transform->SetPosition(state.position);
 		transform->SetRotation(state.rotation);
 		transform->SetScale(state.scale);
+		scene->MarkSpacePartitioningDirty(object);
 	}
-	scene->MarkSpacePartitioningDirty();
 	scene->MarkSceneDirty();
 }
 

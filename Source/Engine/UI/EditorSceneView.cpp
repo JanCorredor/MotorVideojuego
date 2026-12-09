@@ -18,6 +18,7 @@
 
 #include <imgui.h>
 #include <ImGuizmo.h>
+#include <SDL3/SDL_mouse.h>
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -299,6 +300,10 @@ void ModuleUI::DrawSceneToolbar(CameraComponent* camera)
 		ImGui::SeparatorText("Rejilla");
 		changed |= ImGui::Checkbox("Rejilla", &rs.showGrid);
 		changed |= ImGui::Checkbox("Ejes", &rs.showAxis);
+		ImGui::SetNextItemWidth(140.0f);
+		changed |= ImGui::SliderFloat("Tamaño de celda", &rs.gridCellSize, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+		ImGui::SetNextItemWidth(140.0f);
+		changed |= ImGui::SliderFloat("Distancia de fundido", &rs.gridFadeScale, 0.25f, 4.0f, "x%.2f");
 		ImGui::SeparatorText("Selección");
 		changed |= ImGui::Checkbox("Contorno", &rs.highlightSelection);
 		changed |= ImGui::Checkbox("Caja de la selección (amarillo)", &rs.drawSelectedAABB);
@@ -535,7 +540,8 @@ void ModuleUI::DrawSceneOverlays(const ImVec2& imagePos, const ImVec2& imageSize
 		snprintf(text, sizeof(text), "Velocidad: %.2f", camera->GetMovementSpeed());
 		const float alpha = std::min(1.0f, camera->GetSpeedOverlayTime() * 2.0f);
 		const ImVec2 textSize = ImGui::CalcTextSize(text);
-		const ImVec2 textPos(imagePos.x + (imageSize.x - textSize.x) * 0.5f, imagePos.y + imageSize.y - textSize.y - 24.0f);
+		// Arriba en el centro: abajo lo tapaba el aviso de navegación en vistas pequeñas
+		const ImVec2 textPos(imagePos.x + (imageSize.x - textSize.x) * 0.5f, imagePos.y + 12.0f);
 		drawList->AddRectFilled(ImVec2(textPos.x - 8.0f, textPos.y - 4.0f), ImVec2(textPos.x + textSize.x + 8.0f, textPos.y + textSize.y + 4.0f),
 			IM_COL32(20, 20, 20, (int)(190 * alpha)), 4.0f);
 		drawList->AddText(textPos, IM_COL32(255, 255, 255, (int)(255 * alpha)), text);
@@ -581,9 +587,26 @@ void ModuleUI::DrawSceneOverlays(const ImVec2& imagePos, const ImVec2& imageSize
 			stats.treeNodesVisited, stats.treeObjectsTested, scene->GetSelection().size(),
 			camera->IsOrthographic() ? "isométrica" : "perspectiva");
 		const ImVec2 textSize = ImGui::CalcTextSize(lines);
-		const ImVec2 pos(imagePos.x + imageSize.x - textSize.x - 22.0f, imagePos.y + 140.0f);
-		drawList->AddRectFilled(ImVec2(pos.x - 8.0f, pos.y - 6.0f), ImVec2(pos.x + textSize.x + 8.0f, pos.y + textSize.y + 6.0f), IM_COL32(40, 40, 40, 225), 4.0f);
-		drawList->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), lines);
+		const ImVec2 boxSize(textSize.x + 16.0f, textSize.y + 12.0f);
+		// Ventana hija que se arrastra; su sitio es relativo a la imagen y no sale de ella
+		if (!sceneStatsPlaced) { sceneStatsX = imageSize.x - boxSize.x - 14.0f; sceneStatsY = 134.0f; }
+		sceneStatsX = std::clamp(sceneStatsX, 0.0f, std::max(imageSize.x - boxSize.x, 0.0f));
+		sceneStatsY = std::clamp(sceneStatsY, 0.0f, std::max(imageSize.y - boxSize.y, 0.0f));
+		const ImVec2 boxPos(imagePos.x + sceneStatsX, imagePos.y + sceneStatsY);
+		if (BeginOverlay("##SceneStats", boxPos, boxSize, 0.88f))
+		{
+			ImGui::SetCursorPos(ImVec2(0.0f, 0.0f));
+			ImGui::InvisibleButton("##StatsDrag", boxSize);
+			if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+			if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f))
+			{
+				sceneStatsX += ImGui::GetIO().MouseDelta.x;
+				sceneStatsY += ImGui::GetIO().MouseDelta.y;
+				sceneStatsPlaced = true;
+			}
+			ImGui::GetWindowDrawList()->AddText(ImVec2(boxPos.x + 8.0f, boxPos.y + 6.0f), ImGui::GetColorU32(ImGuiCol_Text), lines);
+		}
+		EndOverlay();
 	}
 }
 
@@ -807,18 +830,14 @@ void ModuleUI::DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSiz
 		}
 	};
 
-	// Los objetos Static tienen el Transform bloqueado (como en el Inspector)
-	if (active == nullptr || currentTool == Tool::View || active->IsStatic())
+	// Static solo afecta al Octree: también se mueve con el gizmo
+	if (active == nullptr || currentTool == Tool::View)
 	{
 		finishDrag();
 		return;
 	}
 
-	std::vector<GameObject*> objects;
-	for (GameObject* object : scene->GetTopLevelSelection())
-	{
-		if (!object->IsStatic()) objects.push_back(object);
-	}
+	const std::vector<GameObject*> objects = scene->GetTopLevelSelection();
 	if (objects.empty())
 	{
 		finishDrag();
@@ -886,10 +905,41 @@ void ModuleUI::DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSiz
 	const bool snapping = ImGui::GetIO().KeyCtrl;
 
 	const glm::mat4 matrixBeforeManipulate = gizmoMatrix;
+	// Mientras se arrastra, ImGuizmo ve el ratón "virtual": el real más lo que ha saltado al envolver la vista
+	ImGuiIO& io = ImGui::GetIO();
+	const ImVec2 realMouse = io.MousePos;
+	if (gizmoWasInUse) // gizmoInUse se pone a false al principio de cada frame
+	{
+		io.MousePos.x += gizmoWrapX;
+		io.MousePos.y += gizmoWrapY;
+	}
 	const bool changed = ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection), operation, mode,
 		glm::value_ptr(gizmoMatrix), nullptr, snapping ? snapValues : nullptr);
+	io.MousePos = realMouse;
 
 	gizmoInUse = ImGuizmo::IsUsing();
+	if (gizmoInUse)
+	{
+		// Cursor oculto; al llegar a un borde de la imagen salta al opuesto y el arrastre sigue sin tope
+		ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+		const float margin = 2.0f;
+		float jumpX = 0.0f, jumpY = 0.0f;
+		if (realMouse.x <= imagePos.x + margin) jumpX = imageSize.x - 4.0f * margin;
+		else if (realMouse.x >= imagePos.x + imageSize.x - margin) jumpX = -(imageSize.x - 4.0f * margin);
+		if (realMouse.y <= imagePos.y + margin) jumpY = imageSize.y - 4.0f * margin;
+		else if (realMouse.y >= imagePos.y + imageSize.y - margin) jumpY = -(imageSize.y - 4.0f * margin);
+		if (jumpX != 0.0f || jumpY != 0.0f)
+		{
+			// Con varias ventanas de ImGui la posición del ratón es la del escritorio
+			SDL_WarpMouseGlobal(realMouse.x + jumpX, realMouse.y + jumpY);
+			gizmoWrapX -= jumpX;
+			gizmoWrapY -= jumpY;
+		}
+	}
+	else
+	{
+		gizmoWrapX = gizmoWrapY = 0.0f;
+	}
 	gizmoHovered = ImGuizmo::IsOver();
 
 	// Empieza el arrastre: entrada de Undo y matrices de partida
@@ -949,8 +999,8 @@ void ModuleUI::DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSiz
 		default:
 			break;
 		}
+		scene->MarkSpacePartitioningDirty(object);
 	}
-	scene->MarkSpacePartitioningDirty();
 }
 
 void ModuleUI::DrawGamePanel()

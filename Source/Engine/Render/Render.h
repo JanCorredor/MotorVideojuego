@@ -164,7 +164,7 @@ private:
 	struct GridUniforms
 	{
 		int invViewProjection = -1, viewProjection = -1, planeAxis = -1;
-		int fadeOrigin = -1, fadeDistance = -1, lodHeight = -1;
+		int fadeOrigin = -1, fadeDistance = -1, lodHeight = -1, cellSize = -1;
 	} gu;
 
 	unsigned int axisVAO = 0;

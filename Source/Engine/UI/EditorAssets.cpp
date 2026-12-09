@@ -228,12 +228,18 @@ void ModuleUI::ProcessPendingAssetOperations()
 					else if (!path.empty() && FileSystem::IsInsideFolder(path, pending.path)) path = pending.newPath + path.substr(pending.path.size());
 				};
 				remap(selectedAssetPath);
+				for (std::string& selected : selectedAssetPaths) remap(selected);
 				remap(assetsCurrentFolder);
 				remap(editingSettingsPath);
 			}
 			break;
 		}
 
+		if (pending.operation == AssetOperation::Delete || pending.operation == AssetOperation::DeleteFolder)
+		{
+			selectedAssetPaths.erase(std::remove_if(selectedAssetPaths.begin(), selectedAssetPaths.end(),
+				[&](const std::string& selected) { return FileSystem::IsInsideFolder(selected, pending.path); }), selectedAssetPaths.end());
+		}
 		// Si se ha borrado lo seleccionado (o su carpeta), el Inspector deja de mostrarlo
 		if ((pending.operation == AssetOperation::Delete || pending.operation == AssetOperation::DeleteFolder) &&
 			!selectedAssetPath.empty() && FileSystem::IsInsideFolder(selectedAssetPath, pending.path))
@@ -292,7 +298,27 @@ std::vector<FileSystem::DirectoryEntry> ModuleUI::GetAssetsSearchResults()
 void ModuleUI::SelectAsset(const std::string& path)
 {
 	selectedAssetPath = path;
+	selectedAssetPaths.assign(1, path);
+	assetsRangeAnchor = path;
 	inspectorShowsAsset = true;
+}
+
+bool ModuleUI::IsAssetSelected(const std::string& path) const
+{
+	return std::find(selectedAssetPaths.begin(), selectedAssetPaths.end(), path) != selectedAssetPaths.end();
+}
+
+// Mover a una carpeta lo arrastrado: toda la selección si el asset arrastrado está en ella
+void ModuleUI::QueueMoveAssets(const std::string& draggedPath, const std::string& folder)
+{
+	const std::vector<std::string> paths = (IsAssetSelected(draggedPath) && selectedAssetPaths.size() > 1) ? selectedAssetPaths : std::vector<std::string>{ draggedPath };
+	for (const std::string& path : paths)
+	{
+		// Una carpeta no puede ir dentro de sí misma ni de una subcarpeta suya
+		if (path == folder || FileSystem::IsInsideFolder(folder, path)) continue;
+		const std::string target = FileSystem::Join(folder, FileSystem::GetFileName(path));
+		if (target != path) QueueAssetOperation(AssetOperation::Rename, path, target);
+	}
 }
 
 void ModuleUI::SetAssetsFolder(const std::string& folder)
@@ -499,6 +525,8 @@ void ModuleUI::DrawAssetsPanel()
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.06f));
 	ImGui::BeginChild("AssetsContentArea", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
 	ImGui::PopStyleColor();
+	previousAssetsRowOrder.swap(assetsRowOrder);
+	assetsRowOrder.clear();
 	DrawAssetsContent();
 	ImGui::EndChild();
 
@@ -510,6 +538,9 @@ void ModuleUI::DrawAssetsPanel()
 		{
 			pendingDeletePath = selectedAssetPath;
 			pendingDeleteIsFolder = FileSystem::IsDirectory(selectedAssetPath);
+			pendingDeletePaths = selectedAssetPaths.size() > 1 ? selectedAssetPaths : std::vector<std::string>{ selectedAssetPath };
+			// El aviso de carpeta sale si cualquiera de los seleccionados lo es
+			pendingDeleteIsFolder = std::any_of(pendingDeletePaths.begin(), pendingDeletePaths.end(), [](const std::string& path) { return FileSystem::IsDirectory(path); });
 			openDeletePopup = true;
 		}
 		if (ImGui::IsKeyPressed(ImGuiKey_F2, false)) BeginAssetRename(selectedAssetPath);
@@ -578,7 +609,7 @@ void ModuleUI::DrawAssetsFolderTree(const std::string& folder)
 	const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
 	if (ImGui::BeginDragDropTarget())
 	{
-		AcceptMoveIntoFolder(folder, [this](const std::string& from, const std::string& to) { QueueAssetOperation(AssetOperation::Rename, from, to); });
+		AcceptMoveIntoFolder(folder, [this](const std::string& from, const std::string& to) { QueueMoveAssets(from, FileSystem::GetParentPath(to)); });
 		ImGui::EndDragDropTarget();
 	}
 	EditorIcons::DrawIconLabel(ImVec2(nodePos.x + ImGui::GetTreeNodeToLabelSpacing(), nodePos.y + 2.0f),
@@ -641,7 +672,7 @@ void ModuleUI::DrawAssetsContent()
 			if (last) ImGui::PopStyleColor();
 			if (!last && ImGui::BeginDragDropTarget())
 			{
-				AcceptMoveIntoFolder(parts[i], [this](const std::string& from, const std::string& to) { QueueAssetOperation(AssetOperation::Rename, from, to); });
+				AcceptMoveIntoFolder(parts[i], [this](const std::string& from, const std::string& to) { QueueMoveAssets(from, FileSystem::GetParentPath(to)); });
 				ImGui::EndDragDropTarget();
 			}
 			ImGui::PopID();
@@ -729,6 +760,7 @@ void ModuleUI::DrawAssetsContent()
 		if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
 		{
 			selectedAssetPath.clear();
+			selectedAssetPaths.clear();
 			renamingAssetPath.clear();
 		}
 		if (ImGui::BeginPopupContextWindow("AssetsContentContext", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
@@ -786,9 +818,50 @@ void ModuleUI::HandleAssetItemInteraction(const FileSystem::DirectoryEntry& entr
 	ResourceManager* resources = Engine::GetInstance().resources.get();
 	const AssetKind kind = GetAssetKind(entry);
 
-	if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right))
+	// Con el izquierdo se selecciona al soltar sin arrastrar: así arrastrar una textura al Inspector no lo cambia antes
+	const float dragThreshold = ImGui::GetIO().MouseDragThreshold;
+	const bool leftReleasedInPlace = ImGui::IsItemDeactivated() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+		ImGui::GetIO().MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < dragThreshold * dragThreshold;
+	assetsRowOrder.push_back(entry.path);
+	const bool rightClick = ImGui::IsItemClicked(ImGuiMouseButton_Right);
+	if (leftReleasedInPlace || rightClick)
 	{
-		SelectAsset(entry.path);
+		const ImGuiIO& io = ImGui::GetIO();
+		if (rightClick && IsAssetSelected(entry.path))
+		{
+			selectedAssetPath = entry.path; // el menú actúa sobre la selección que ya hay
+		}
+		else if (leftReleasedInPlace && io.KeyCtrl)
+		{
+			const auto it = std::find(selectedAssetPaths.begin(), selectedAssetPaths.end(), entry.path);
+			const bool wasSelected = (it != selectedAssetPaths.end());
+			if (wasSelected) selectedAssetPaths.erase(it);
+			else selectedAssetPaths.push_back(entry.path);
+			// El activo es el que se acaba de añadir; al quitar uno, pasa a ser el último que queda
+			selectedAssetPath = selectedAssetPaths.empty() ? std::string() : (wasSelected ? selectedAssetPaths.back() : entry.path);
+			assetsRangeAnchor = entry.path;
+			inspectorShowsAsset = !selectedAssetPath.empty();
+		}
+		else if (leftReleasedInPlace && io.KeyShift && !assetsRangeAnchor.empty())
+		{
+			// Rango entre el ancla y este asset, en el orden en que se ven
+			const auto a = std::find(previousAssetsRowOrder.begin(), previousAssetsRowOrder.end(), assetsRangeAnchor);
+			const auto b = std::find(previousAssetsRowOrder.begin(), previousAssetsRowOrder.end(), entry.path);
+			if (a != previousAssetsRowOrder.end() && b != previousAssetsRowOrder.end())
+			{
+				selectedAssetPaths.assign(std::min(a, b), std::max(a, b) + 1);
+				selectedAssetPath = entry.path;
+				inspectorShowsAsset = true;
+			}
+			else
+			{
+				SelectAsset(entry.path);
+			}
+		}
+		else
+		{
+			SelectAsset(entry.path);
+		}
 		if (renamingAssetPath != entry.path) renamingAssetPath.clear();
 	}
 	if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
@@ -803,13 +876,14 @@ void ModuleUI::HandleAssetItemInteraction(const FileSystem::DirectoryEntry& entr
 		ImGui::SetDragDropPayload(PayloadType(kind), &payload, sizeof(payload));
 		ImGui::TextColored(KindColor(kind), "%s", KindIcon(kind));
 		ImGui::SameLine();
-		ImGui::TextUnformatted(entry.name.c_str());
+		if (IsAssetSelected(entry.path) && selectedAssetPaths.size() > 1) ImGui::Text("%zu assets", selectedAssetPaths.size());
+		else ImGui::TextUnformatted(entry.name.c_str());
 		ImGui::EndDragDropSource();
 	}
 
 	if (kind == AssetKind::Folder && ImGui::BeginDragDropTarget())
 	{
-		AcceptMoveIntoFolder(entry.path, [this](const std::string& from, const std::string& to) { QueueAssetOperation(AssetOperation::Rename, from, to); });
+		AcceptMoveIntoFolder(entry.path, [this](const std::string& from, const std::string& to) { QueueMoveAssets(from, FileSystem::GetParentPath(to)); });
 		ImGui::EndDragDropTarget();
 	}
 
@@ -831,7 +905,7 @@ void ModuleUI::DrawAssetsGridItem(const FileSystem::DirectoryEntry& entry, float
 {
 	ResourceManager* resources = Engine::GetInstance().resources.get();
 	const AssetKind kind = GetAssetKind(entry);
-	const bool isSelected = (selectedAssetPath == entry.path);
+	const bool isSelected = IsAssetSelected(entry.path);
 	const bool renaming = (renamingAssetPath == entry.path);
 	const UID assetUID = (resources && kind != AssetKind::Folder) ? resources->GetAssetUID(entry.path) : INVALID_UID;
 
@@ -933,7 +1007,7 @@ void ModuleUI::DrawAssetsListItem(const FileSystem::DirectoryEntry& entry)
 {
 	ResourceManager* resources = Engine::GetInstance().resources.get();
 	const AssetKind kind = GetAssetKind(entry);
-	const bool isSelected = (selectedAssetPath == entry.path);
+	const bool isSelected = IsAssetSelected(entry.path);
 	const UID assetUID = (resources && kind != AssetKind::Folder) ? resources->GetAssetUID(entry.path) : INVALID_UID;
 
 	ImGui::PushID(entry.path.c_str());
@@ -1017,7 +1091,8 @@ void ModuleUI::DrawAssetsPopups()
 	}
 	if (ImGui::BeginPopupModal("Delete Asset?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 	{
-		ImGui::Text("%s", pendingDeletePath.c_str());
+		if (pendingDeletePaths.size() > 1) ImGui::Text("%zu assets seleccionados", pendingDeletePaths.size());
+		else ImGui::Text("%s", pendingDeletePath.c_str());
 		if (pendingDeleteIsFolder) ImGui::TextColored(EditorPalette::LEVEL_WARNING, "The folder and ALL its contents will be deleted.");
 		ImGui::TextDisabled("Its .meta and Library files are deleted too. You cannot undo this action.");
 		ImGui::TextDisabled("GameObjects using it will lose the mesh / show the 'missing' texture.");
@@ -1025,7 +1100,12 @@ void ModuleUI::DrawAssetsPopups()
 
 		if (ImGui::Button("Delete", ImVec2(120.0f, 0.0f)))
 		{
-			QueueAssetOperation(pendingDeleteIsFolder ? AssetOperation::DeleteFolder : AssetOperation::Delete, pendingDeletePath);
+			if (pendingDeletePaths.empty()) pendingDeletePaths.push_back(pendingDeletePath);
+			for (const std::string& path : pendingDeletePaths)
+			{
+				QueueAssetOperation(FileSystem::IsDirectory(path) ? AssetOperation::DeleteFolder : AssetOperation::Delete, path);
+			}
+			pendingDeletePaths.clear();
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::SameLine();
@@ -1037,12 +1117,13 @@ void ModuleUI::DrawAssetsPopups()
 	{
 		ImGui::OpenPopup("New Folder");
 		openNewFolderPopup = false;
+		strncpy_s(newFolderName, sizeof(newFolderName), "New Folder", _TRUNCATE); // no se arrastra el nombre anterior
 	}
 	if (ImGui::BeginPopupModal("New Folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 	{
 		ImGui::Text("Inside: %s", assetsCurrentFolder.c_str());
 		if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-		const bool enterPressed = ImGui::InputText("Name", newFolderName, sizeof(newFolderName), ImGuiInputTextFlags_EnterReturnsTrue);
+		const bool enterPressed = ImGui::InputText("Name", newFolderName, sizeof(newFolderName), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
 		const std::string folderName = newFolderName;
 		const bool validName = IsValidFileName(folderName);
 

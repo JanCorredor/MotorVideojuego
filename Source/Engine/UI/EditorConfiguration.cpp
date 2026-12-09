@@ -35,7 +35,8 @@ void ModuleUI::DrawConfigurationPanel()
 
 	if (ImGui::Begin(EditorWindows::CONFIGURATION, &showConfiguration))
 	{
-		if (ImGui::BeginTabBar("ConfigurationTabBar", ImGuiTabBarFlags_None))
+		// Scroll: las pestañas no se encogen al desplazarse y las flechas no cambian de sitio
+		if (ImGui::BeginTabBar("ConfigurationTabBar", ImGuiTabBarFlags_FittingPolicyScroll))
 		{
 			// =========================================================================
 			// MONITORIZACIÓN DEL RENDIMIENTO (APPLICATION)
@@ -243,6 +244,8 @@ void ModuleUI::DrawConfigurationPanel()
 				ImGui::SeparatorText("Grid & Origin Axis");
 				settingsChanged |= ImGui::Checkbox("Mostrar Rejilla (Plano XZ)", &rs.showGrid);
 				settingsChanged |= ImGui::Checkbox("Mostrar Ejes Centrales (X: Rojo, Y: Verde, Z: Azul)", &rs.showAxis);
+				settingsChanged |= ImGui::SliderFloat("Tamaño de celda", &rs.gridCellSize, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+				settingsChanged |= ImGui::SliderFloat("Distancia de fundido", &rs.gridFadeScale, 0.25f, 4.0f, "x%.2f");
 
 				ImGui::Spacing();
 				ImGui::SeparatorText("Space Partitioning & Frustum Culling");
@@ -267,6 +270,7 @@ void ModuleUI::DrawConfigurationPanel()
 					int maxDepth = scenePtr->GetTreeMaxDepth();
 					bool treeParamsChanged = false;
 					treeParamsChanged |= ImGui::SliderInt("Máx. Objetos por Nodo", &maxObjs, 1, 10);
+					ImGui::SetItemTooltip("Una hoja se divide al superar este número.\nLos objetos que cruzan la división de un nodo se quedan en él,\nasí que un nodo interno puede tener más.");
 					treeParamsChanged |= ImGui::SliderInt("Profundidad Máxima", &maxDepth, 1, 8);
 					if (treeParamsChanged)
 					{

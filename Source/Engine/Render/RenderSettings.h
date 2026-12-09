@@ -39,6 +39,8 @@ struct RenderSettings
 	// Rejilla de referencia en el plano XZ y eje de coordenadas en el origen
 	bool showGrid = true;
 	bool showAxis = true;
+	float gridCellSize = 1.0f;  // lado de la celda pequeña (cerca del suelo)
+	float gridFadeScale = 1.0f; // multiplica la distancia a la que se desvanece
 
 	// Frustum Culling de la vista Scene (el de Game lo decide cada cámara; el Octree se activa en Scene)
 	bool editorFrustumCulling = true;

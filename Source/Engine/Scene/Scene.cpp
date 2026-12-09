@@ -495,6 +495,24 @@ void Scene::SetTreeParameters(int maxObjectsPerNode, int maxDepth)
 	}
 }
 
+void Scene::MarkSpacePartitioningDirty(const GameObject* moved)
+{
+	if (moved == nullptr) { spacePartitioningDirty = true; return; }
+	std::stack<const GameObject*> stack;
+	stack.push(moved);
+	while (!stack.empty())
+	{
+		const GameObject* node = stack.top();
+		stack.pop();
+		if (node->IsStatic())
+		{
+			spacePartitioningDirty = true;
+			return;
+		}
+		for (const GameObject* child : node->GetChildren()) stack.push(child);
+	}
+}
+
 void Scene::RebuildSpacePartitioning()
 {
 	std::vector<Octree::Entry> staticEntries;
@@ -523,8 +541,14 @@ void Scene::RebuildSpacePartitioning()
 	octree.Build(staticEntries, treeMaxObjectsPerNode, treeMaxDepth);
 	spacePartitioningDirty = false;
 
-	LOG("[Scene] Space Partitioning reconstruido (%zu objetos Static): Octree=%zu nodos, profundidad %d",
-		staticEntries.size(), octree.GetNodeCount(), octree.GetDepthReached());
+	// Mover un Static reconstruye cada frame: solo se avisa cuando cambia el árbol
+	if (staticEntries.size() != loggedOctreeObjects || octree.GetNodeCount() != loggedOctreeNodes)
+	{
+		loggedOctreeObjects = staticEntries.size();
+		loggedOctreeNodes = octree.GetNodeCount();
+		LOG("[Scene] Space Partitioning reconstruido (%zu objetos Static): Octree=%zu nodos, profundidad %d",
+			staticEntries.size(), octree.GetNodeCount(), octree.GetDepthReached());
+	}
 }
 
 std::string Scene::GetSceneDisplayName() const

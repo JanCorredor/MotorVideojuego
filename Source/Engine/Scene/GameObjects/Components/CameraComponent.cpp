@@ -285,8 +285,8 @@ void CameraComponent::Update(float dt)
         distance = std::clamp(distance * std::pow(0.88f, scroll), MIN_DISTANCE, MAX_DISTANCE);
     }
 
-    // F: encuadra la selección
-    if (viewportHovered && input->GetKeyDown(SDL_SCANCODE_F))
+    // F sola encuadra la selección; con Ctrl es Align With View / Move To View
+    if (viewportHovered && input->GetKeyDown(SDL_SCANCODE_F) && !input->IsCtrl() && !alt && !shift)
     {
         FrameSelection();
     }

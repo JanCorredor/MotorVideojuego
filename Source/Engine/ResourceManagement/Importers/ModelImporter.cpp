@@ -14,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cctype>
+#include <cfloat>
 #include <cmath>
 #include <filesystem>
 #include <unordered_map>
@@ -219,6 +220,52 @@ namespace
 		return 1.0f;
 	}
 
+	// FBX antiguos de Blender: los nodos con malla giran -90 en X sobre datos que ya son Y-up y el modelo queda tumbado
+	// hacia -Z (BakerHouse). Se detecta por esa firma y por la caja del modelo, como hacía el cargador anterior
+	bool IsLyingBlenderModel(const aiScene& scene, const glm::mat4& rootMatrix)
+	{
+		bool blenderRotation = false;
+		bool anyVertex = false;
+		glm::vec3 minBounds(FLT_MAX);
+		glm::vec3 maxBounds(-FLT_MAX);
+
+		std::vector<std::pair<const aiNode*, glm::mat4>> pending = { { scene.mRootNode, rootMatrix } };
+		while (!pending.empty())
+		{
+			const auto [node, world] = pending.back();
+			pending.pop_back();
+
+			if (node->mNumMeshes > 0)
+			{
+				const glm::vec3 yAxis = glm::vec3(world[1]);
+				if (glm::length(yAxis) > 1e-6f && glm::normalize(yAxis).z < -0.95f) blenderRotation = true;
+			}
+			for (unsigned int m = 0; m < node->mNumMeshes; ++m)
+			{
+				if (node->mMeshes[m] >= scene.mNumMeshes) continue;
+				const aiMesh* mesh = scene.mMeshes[node->mMeshes[m]];
+				for (unsigned int v = 0; v < mesh->mNumVertices; ++v)
+				{
+					const glm::vec3 p = glm::vec3(world * glm::vec4(mesh->mVertices[v].x, mesh->mVertices[v].y, mesh->mVertices[v].z, 1.0f));
+					minBounds = glm::min(minBounds, p);
+					maxBounds = glm::max(maxBounds, p);
+					anyVertex = true;
+				}
+			}
+			for (unsigned int c = 0; c < node->mNumChildren; ++c)
+			{
+				pending.push_back({ node->mChildren[c], world * ToGlm(node->mChildren[c]->mTransformation) });
+			}
+		}
+		if (!blenderRotation || !anyVertex) return false;
+
+		const float extentY = maxBounds.y - minBounds.y;
+		const float extentZ = maxBounds.z - minBounds.z;
+		const bool sitsOnNegZ = extentZ > 1e-3f && maxBounds.z <= 0.05f * extentZ && minBounds.z < -0.5f * extentZ;
+		const bool standsOnY = extentY > 1e-3f && minBounds.y >= -0.15f * extentY && maxBounds.y > 0.5f * extentY;
+		return sitsOnNegZ && !standsOnY;
+	}
+
 	nlohmann::json Vec3ToJson(const glm::vec3& v) { return nlohmann::json::array({ v.x, v.y, v.z }); }
 	nlohmann::json Vec4ToJson(const glm::vec4& v) { return nlohmann::json::array({ v.x, v.y, v.z, v.w }); }
 
@@ -390,8 +437,16 @@ bool ModelImporter::Import(const std::string& assetPath, const ModelImportSettin
 	case ModelImportSettings::AXIS_NEG_Y_UP: axisCorrection = glm::rotate(glm::mat4(1.0f), glm::radians(180.0f), axisX); break;  // -Y -> +Y
 	default: break;                                                                                                              // +Y: sin cambios
 	}
-	const glm::mat4 rootMatrix = axisCorrection * glm::scale(glm::mat4(1.0f), glm::vec3(scaleFactor)) *
+	glm::mat4 rootMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(scaleFactor)) *
 		mirrorMatrix * ToGlm(scene->mRootNode->mTransformation) * mirrorMatrix;
+
+	// Solo con el eje por defecto: si el usuario elige otro, manda su opción
+	if (settings.upAxis == ModelImportSettings::AXIS_Y_UP && IsLyingBlenderModel(*scene, rootMatrix))
+	{
+		axisCorrection = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), axisX);
+		LOG("[Import] '%s': FBX antiguo de Blender tumbado en -Z, se endereza", assetPath.c_str());
+	}
+	rootMatrix = axisCorrection * rootMatrix;
 
 	std::vector<ModelNode> nodes;
 	HierarchyBuilder builder(*scene, settings, mirrorMatrix, meshUIDs, meshNames, materials, nodes);

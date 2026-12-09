@@ -126,7 +126,16 @@ bool Scene::Save(const std::string& filePath) const
 
 	// replace: un nombre con bytes que no son UTF-8 no debe impedir guardar
 	const std::string text = root.dump(1, '\t', false, nlohmann::json::error_handler_t::replace);
-	if (!WriteTextFile(targetSavePath, text))
+
+	// Si solo cambiarían los finales de línea (git deja CRLF en la copia de trabajo) no se reescribe, como los .meta
+	std::string current;
+	bool unchanged = false;
+	if (ReadTextFile(targetSavePath, current))
+	{
+		current.erase(std::remove(current.begin(), current.end(), '\r'), current.end());
+		unchanged = (current == text);
+	}
+	if (!unchanged && !WriteTextFile(targetSavePath, text))
 	{
 		LOG_ERROR("[Scene] Error al guardar la escena en: '%s'", targetSavePath.c_str());
 		return false;
@@ -324,7 +333,7 @@ void Scene::RestorePlaySnapshot()
 
 	SelectByUIDs(selectionUuids, activeUuid);
 	sceneDirty = prePlaySceneDirty;
-	++sceneLoadVersion;
+	// Sin ++sceneLoadVersion: es la misma escena de antes del Play y el historial de deshacer sigue valiendo
 	UpdateWindowTitle();
 }
 

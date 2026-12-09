@@ -16,6 +16,8 @@
 namespace
 {
 	constexpr const char* IMPORT_CACHE_PATH = "Library/ImportCache.json";
+	// Subirla obliga a reimportar todo una vez (cuando cambia lo que generan los importadores)
+	constexpr int IMPORT_CACHE_VERSION = 2;
 	constexpr int META_VERSION = 1;
 }
 
@@ -847,6 +849,7 @@ void ResourceManager::LoadImportCache()
 
 	const nlohmann::json json = nlohmann::json::parse(text, nullptr, false);
 	if (json.is_discarded() || !json.is_object()) return;
+	if (json.value("version", 0) != IMPORT_CACHE_VERSION) return;
 
 	const auto assetsJson = json.find("assets");
 	if (assetsJson == json.end() || !assetsJson->is_object()) return;
@@ -871,7 +874,7 @@ void ResourceManager::LoadImportCache()
 void ResourceManager::SaveImportCache() const
 {
 	nlohmann::json json;
-	json["version"] = 1;
+	json["version"] = IMPORT_CACHE_VERSION;
 	nlohmann::json& assetsJson = json["assets"];
 	assetsJson = nlohmann::json::object();
 	for (const auto& entry : importCache)

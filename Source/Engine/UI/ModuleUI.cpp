@@ -3,6 +3,7 @@
 #include "EditorIcons.h"
 #include "EditorWidgets.h"
 #include "BrandLogo.h"
+#include "Version.h"
 #include "../Engine.h"
 #include "../Window/Window.h"
 #include "../Input/Input.h"
@@ -586,15 +587,10 @@ CameraComponent* ModuleUI::GetEditorCamera() const
 
 namespace
 {
-	// Selección de primer nivel sin los objetos Static (su Transform está bloqueado)
+	// Selección de primer nivel (Static incluidos: moverlos solo reconstruye el Octree)
 	std::vector<GameObject*> MovableSelection(Scene* scene)
 	{
-		std::vector<GameObject*> objects;
-		for (GameObject* object : scene->GetTopLevelSelection())
-		{
-			if (!object->IsStatic()) objects.push_back(object);
-		}
-		return objects;
+		return scene->GetTopLevelSelection();
 	}
 }
 
@@ -629,7 +625,7 @@ void ModuleUI::AlignWithView()
 		}
 	}
 	undo.EndTransform();
-	scene->MarkSpacePartitioningDirty();
+	for (GameObject* object : objects) scene->MarkSpacePartitioningDirty(object);
 }
 
 void ModuleUI::MoveToView()
@@ -650,7 +646,7 @@ void ModuleUI::MoveToView()
 		transform->SetPosition(glm::vec3(glm::inverse(parentWorld) * glm::vec4(camera->GetPivot(), 1.0f)));
 	}
 	undo.EndTransform();
-	scene->MarkSpacePartitioningDirty();
+	for (GameObject* object : objects) scene->MarkSpacePartitioningDirty(object);
 }
 
 void ModuleUI::AlignViewToSelected()
@@ -680,9 +676,7 @@ void ModuleUI::TrackSceneChanges()
 			undo.Clear();
 		}
 	}
-	const bool stopped = eng.IsStopped();
-	if (wasStopped && !stopped) undo.Clear();
-	wasStopped = stopped;
+	// Play no vacía el historial: durante el Play no se registra nada y Stop devuelve la escena de antes
 }
 
 // Barra bajo el menú: escena abierta a la izquierda, Play / Pause / Step en el centro, tiempos y layout a la derecha
@@ -882,9 +876,10 @@ void ModuleUI::DrawAboutPanel()
 		BrandLogo::DrawWordmark(ImGui::GetWindowDrawList(), ImVec2(logoPos.x + logoSize + 12.0f, logoPos.y + logoSize * 0.18f), 34.0f);
 		ImGui::Spacing();
 
-		ImGui::TextColored(ImVec4(0.35f, 0.8f, 1.0f, 1.0f), "MotorVideojuego 3D Engine");
+		// Nombre y versión salen de CMake (project VERSION y ENGINE_NAME): no se escriben a mano
+		ImGui::TextColored(ImVec4(0.35f, 0.8f, 1.0f, 1.0f), "%s", ENGINE_NAME);
 		ImGui::SameLine();
-		ImGui::TextDisabled("v0.0.1");
+		ImGui::TextDisabled("v%s (%s, %s)", ENGINE_VERSION_STRING, ENGINE_GIT_HASH, ENGINE_BUILD_CONFIG);
 		ImGui::TextWrapped("Motor gráfico 3D educativo desarrollado en c++ con arquitectura modular de Entidades/Componentes y editor integrado.");
 
 		ImGui::Spacing();
@@ -1102,6 +1097,9 @@ void ModuleUI::DrawSceneFileModals()
 
 		// Sub-modal de confirmación al intentar sobrescribir una escena existente
 		bool closeSaveAsModal = false;
+		// Centrada sobre el diálogo de guardar: si no, con varias ventanas puede abrirse fuera del motor
+		const ImVec2 saveAsCenter(ImGui::GetWindowPos().x + ImGui::GetWindowSize().x * 0.5f, ImGui::GetWindowPos().y + ImGui::GetWindowSize().y * 0.5f);
+		ImGui::SetNextWindowPos(saveAsCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 		if (ImGui::BeginPopupModal("Confirm Overwrite", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 		{
 			std::filesystem::path overwriteFile(pendingOverwriteScenePath);

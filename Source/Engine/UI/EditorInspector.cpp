@@ -50,22 +50,6 @@ namespace
 		default:                  icon = ICON_FA_PUZZLE_PIECE; color = EditorPalette::ICON_NEUTRAL; break;
 		}
 	}
-
-	// Helper para alinear etiquetas y campos vec3 uniformemente en tablas
-	bool DrawVec3Control(const char* label, glm::vec3& values, float speed = 0.1f)
-	{
-		ImGui::TableNextRow();
-		ImGui::TableSetColumnIndex(0);
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(label);
-
-		ImGui::TableSetColumnIndex(2);
-		ImGui::PushItemWidth(-1.0f);
-		std::string id = std::string("##") + label;
-		bool changed = ImGui::DragFloat3(id.c_str(), glm::value_ptr(values), speed);
-		ImGui::PopItemWidth();
-		return changed;
-	}
 }
 
 void ModuleUI::DrawInspectorPanel()
@@ -95,11 +79,12 @@ void ModuleUI::DrawInspectorPanel()
 		}
 		else if (selectedGameObject)
 		{
-			// Con varios seleccionados se edita solo el activo (el último en seleccionarse)
+			// Con varios seleccionados, Activo, Static y Transform se aplican a todos; el resto, al activo
 			const size_t selectionCount = scene->GetSelection().size();
 			if (selectionCount > 1)
 			{
-				ImGui::TextDisabled("%zu objetos seleccionados: se edita '%s'", selectionCount, selectedGameObject->GetName().c_str());
+				ImGui::TextDisabled("%zu objetos seleccionados (activo: '%s')", selectionCount, selectedGameObject->GetName().c_str());
+				ImGui::SetItemTooltip("Activo, Static y Transform cambian en todos; los demás componentes, solo en el activo.");
 				ImGui::Separator();
 			}
 
@@ -107,22 +92,24 @@ void ModuleUI::DrawInspectorPanel()
 			if (ImGui::Checkbox("##ActiveGO", &isActive))
 			{
 				undo.RecordSnapshot(isActive ? "Activar objeto" : "Desactivar objeto");
-				if (isActive) selectedGameObject->Enable();
-				else selectedGameObject->Disable();
+				for (GameObject* object : scene->GetSelection())
+				{
+					if (isActive) object->Enable();
+					else object->Disable();
+				}
 				if (scene) scene->MarkSpacePartitioningDirty();
 			}
 			ImGui::SameLine();
 
-			char nameBuf[128] = "";
-			strncpy_s(nameBuf, sizeof(nameBuf), selectedGameObject->GetName().c_str(), _TRUNCATE);
+			// Búfer propio mientras se edita; se aplica al salir del campo (Enter o clic en otra parte)
+			if (!inspectorNameEditing) strncpy_s(inspectorNameBuffer, sizeof(inspectorNameBuffer), selectedGameObject->GetName().c_str(), _TRUNCATE);
 			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 85.0f);
-			if (ImGui::InputText("##GOName", nameBuf, sizeof(nameBuf), ImGuiInputTextFlags_EnterReturnsTrue))
+			ImGui::InputText("##GOName", inspectorNameBuffer, sizeof(inspectorNameBuffer));
+			inspectorNameEditing = ImGui::IsItemActive();
+			if (ImGui::IsItemDeactivatedAfterEdit() && inspectorNameBuffer[0] != '\0' && selectedGameObject->GetName() != inspectorNameBuffer)
 			{
-				if (nameBuf[0] != '\0')
-				{
-					undo.RecordSnapshot("Renombrar");
-					selectedGameObject->SetName(nameBuf);
-				}
+				undo.RecordSnapshot("Renombrar");
+				selectedGameObject->SetName(inspectorNameBuffer);
 			}
 			ImGui::SameLine();
 
@@ -130,7 +117,7 @@ void ModuleUI::DrawInspectorPanel()
 			if (ImGui::Checkbox("Static", &isStatic))
 			{
 				undo.RecordSnapshot("Static");
-				selectedGameObject->SetStatic(isStatic, true);
+				for (GameObject* object : scene->GetSelection()) object->SetStatic(isStatic, true);
 				if (scene)
 				{
 					scene->RebuildSpacePartitioning();
@@ -139,32 +126,29 @@ void ModuleUI::DrawInspectorPanel()
 
 			ImGui::Separator();
 
-			// Recolectar Meshes y Materials del subárbol usando std::stack (sin recursión)
+			// Solo los componentes del propio objeto: quitar o pegar nunca toca a los hijos
 			std::vector<MeshComponent*> meshesToInspect;
 			std::vector<MaterialComponent*> materialsToInspect;
+			if (MeshComponent* m = selectedGameObject->GetComponent<MeshComponent>()) meshesToInspect.push_back(m);
+			if (MaterialComponent* mat = selectedGameObject->GetComponent<MaterialComponent>()) materialsToInspect.push_back(mat);
+
+			// Un padre vacío (la raíz de un modelo) avisa de que la malla está en sus hijos
+			if (meshesToInspect.empty() && !selectedGameObject->GetChildren().empty())
 			{
-				std::stack<GameObject*> stack;
-				stack.push(selectedGameObject);
-				while (!stack.empty())
+				bool childHasMesh = false;
+				std::stack<const GameObject*> stack;
+				for (const GameObject* child : selectedGameObject->GetChildren()) stack.push(child);
+				while (!stack.empty() && !childHasMesh)
 				{
-					GameObject* node = stack.top();
+					const GameObject* node = stack.top();
 					stack.pop();
 					if (!node) continue;
-
-					if (MeshComponent* m = node->GetComponent<MeshComponent>())
-					{
-						if (m->GetPrimitive()) meshesToInspect.push_back(m);
-					}
-					if (MaterialComponent* mat = node->GetComponent<MaterialComponent>())
-					{
-						materialsToInspect.push_back(mat);
-					}
-
-					const std::vector<GameObject*>& children = node->GetChildren();
-					for (size_t i = children.size(); i > 0; --i)
-					{
-						stack.push(children[i - 1]);
-					}
+					childHasMesh = node->GetComponent<MeshComponent>() != nullptr;
+					for (const GameObject* child : node->GetChildren()) stack.push(child);
+				}
+				if (childHasMesh)
+				{
+					ImGui::TextDisabled(ICON_FA_CIRCLE_INFO " Las mallas y materiales están en los hijos.");
 				}
 			}
 
@@ -173,10 +157,7 @@ void ModuleUI::DrawInspectorPanel()
 			const std::array<ComponentType, COMPONENT_COUNT>& order = selectedGameObject->GetComponentOrder();
 			for (ComponentType type : order)
 			{
-				bool present = (selectedGameObject->GetComponentByType(type) != nullptr);
-				if (!present && type == COMPONENT_MESH && !meshesToInspect.empty()) present = true;
-				if (!present && type == COMPONENT_MATERIAL && !materialsToInspect.empty()) present = true;
-				if (present)
+				if (selectedGameObject->GetComponentByType(type) != nullptr)
 				{
 					visibleComponents.push_back(type);
 				}
@@ -184,13 +165,7 @@ void ModuleUI::DrawInspectorPanel()
 
 			auto resolveTargetComponent = [&](ComponentType type) -> Component*
 			{
-				if (Component* direct = selectedGameObject->GetComponentByType(type))
-				{
-					return direct;
-				}
-				if (type == COMPONENT_MESH && !meshesToInspect.empty()) return meshesToInspect[0];
-				if (type == COMPONENT_MATERIAL && !materialsToInspect.empty()) return materialsToInspect[0];
-				return nullptr;
+				return selectedGameObject->GetComponentByType(type);
 			};
 
 			auto removeComponentFromSelected = [&](ComponentType type)
@@ -205,31 +180,6 @@ void ModuleUI::DrawInspectorPanel()
 				{
 					if (scene) scene->MarkSpacePartitioningDirty();
 					LOG("[UI] Componente '%s' eliminado de '%s'", GetComponentTypeName(type), selectedGameObject->GetName().c_str());
-					return;
-				}
-				// Si es un objeto contenedor padre cuyas partes hijas poseen el componente, eliminarlo de los hijos con un stack
-				bool removedFromChildren = false;
-				std::stack<GameObject*> stack;
-				stack.push(selectedGameObject);
-				while (!stack.empty())
-				{
-					GameObject* node = stack.top();
-					stack.pop();
-					if (!node) continue;
-					if (node->RemoveComponent(type))
-					{
-						removedFromChildren = true;
-					}
-					const std::vector<GameObject*>& children = node->GetChildren();
-					for (size_t i = children.size(); i > 0; --i)
-					{
-						stack.push(children[i - 1]);
-					}
-				}
-				if (removedFromChildren)
-				{
-					if (scene) scene->MarkSpacePartitioningDirty();
-					LOG("[UI] Componente '%s' eliminado de las sub-partes de '%s'", GetComponentTypeName(type), selectedGameObject->GetName().c_str());
 				}
 			};
 
@@ -237,21 +187,8 @@ void ModuleUI::DrawInspectorPanel()
 			{
 				if (!sourceComp) return;
 				undo.RecordSnapshot("Pegar componente");
-				ComponentType cType = sourceComp->GetType();
-				if (cType == COMPONENT_MATERIAL && selectedGameObject->GetComponent<MaterialComponent>() == nullptr && !materialsToInspect.empty())
-				{
-					for (MaterialComponent* m : materialsToInspect)
-					{
-						if (GameObject* ownerNode = m->GetOwner())
-						{
-							ownerNode->AddComponent(sourceComp->Clone(ownerNode));
-						}
-					}
-				}
-				else
-				{
-					selectedGameObject->AddComponent(sourceComp->Clone(selectedGameObject));
-				}
+				const ComponentType cType = sourceComp->GetType();
+				selectedGameObject->AddComponent(sourceComp->Clone(selectedGameObject));
 				if (scene) scene->MarkSpacePartitioningDirty();
 				LOG("[UI] Componente '%s' pegado en '%s'", GetComponentTypeName(cType), selectedGameObject->GetName().c_str());
 			};
@@ -534,102 +471,168 @@ void ModuleUI::DrawInspectorPanel()
 void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 {
 	Scene* scene = Engine::GetInstance().scene.get();
-
 	TransformComponent* transform = selectedGameObject->GetComponent<TransformComponent>();
-	if (transform)
+	if (transform == nullptr) return;
+
+	// Se editan todos los seleccionados con Transform. Se muestran los valores del activo; el eje que se toca
+	// pasa a valer lo mismo en todos (como en Unity) y la escala proporcional conserva la de cada uno
+	std::vector<GameObject*> targets;
+	if (scene)
 	{
-		const bool isObjectStatic = selectedGameObject->IsStatic();
-		if (isObjectStatic)
+		for (GameObject* object : scene->GetSelection())
 		{
-			ImGui::TextDisabled("Objeto Static: Transform bloqueado.");
+			if (object && object->GetComponent<TransformComponent>()) targets.push_back(object);
 		}
+	}
+	if (std::find(targets.begin(), targets.end(), selectedGameObject) == targets.end()) targets.push_back(selectedGameObject);
 
-		ImGui::BeginDisabled(isObjectStatic);
-		if (ImGui::BeginTable("TransformTable", 3, ImGuiTableFlags_SizingFixedFit))
+	// ¿Algún eje es distinto entre los seleccionados? Se marca en la etiqueta
+	auto differs = [&](auto getter)
+	{
+		const glm::vec3 reference = getter(transform);
+		for (GameObject* object : targets)
 		{
-			ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 75.0f);
-			ImGui::TableSetupColumn("FixAllValue", ImGuiTableColumnFlags_WidthFixed, 25.0f);
-			ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+			if (getter(object->GetComponent<TransformComponent>()) != reference) return true;
+		}
+		return false;
+	};
+	const bool posMixed = differs([](const TransformComponent* t) { return t->GetPosition(); });
+	const bool rotMixed = differs([](const TransformComponent* t) { return t->GetRotation(); });
+	const bool sclMixed = differs([](const TransformComponent* t) { return t->GetScale(); });
 
-			glm::vec3 pos = transform->GetPosition();
-			const bool posChanged = DrawVec3Control("Position", pos, 0.1f);
-			InspectorTransformGuard(selectedGameObject, "Mover");
-			if (posChanged)
+	auto changedAxis = [](const glm::vec3& before, const glm::vec3& after)
+	{
+		for (int i = 0; i < 3; ++i) if (before[i] != after[i]) return i;
+		return -1;
+	};
+	auto markMoved = [&]()
+	{
+		if (scene) for (GameObject* object : targets) scene->MarkSpacePartitioningDirty(object);
+	};
+	auto rowLabel = [](const char* label, bool mixed)
+	{
+		ImGui::TableNextRow();
+		ImGui::TableSetColumnIndex(0);
+		ImGui::AlignTextToFramePadding();
+		if (mixed)
+		{
+			ImGui::TextColored(EditorPalette::LEVEL_WARNING, "%s *", label);
+			ImGui::SetItemTooltip("Valores distintos entre los seleccionados: el eje que edites se iguala en todos");
+		}
+		else
+		{
+			ImGui::TextUnformatted(label);
+		}
+	};
+
+	if (ImGui::BeginTable("TransformTable", 3, ImGuiTableFlags_SizingFixedFit))
+	{
+		ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 75.0f);
+		ImGui::TableSetupColumn("FixAllValue", ImGuiTableColumnFlags_WidthFixed, 25.0f);
+		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+
+		// El valor tecleado se aplica al soltar el campo: la entrada de deshacer se cierra después de aplicarlo
+		const glm::vec3 oldPos = transform->GetPosition();
+		glm::vec3 pos = oldPos;
+		rowLabel("Position", posMixed);
+		ImGui::TableSetColumnIndex(2);
+		ImGui::PushItemWidth(-1.0f);
+		const bool posChanged = ImGui::DragFloat3("##Position", glm::value_ptr(pos), 0.1f);
+		ImGui::PopItemWidth();
+		const bool posActivated = ImGui::IsItemActivated(), posDeactivated = ImGui::IsItemDeactivated();
+		if (posActivated) undo.BeginTransform(targets, "Mover");
+		if (posChanged)
+		{
+			const int axis = changedAxis(oldPos, pos);
+			for (GameObject* object : targets)
 			{
-				transform->SetPosition(pos);
-				if (scene) scene->MarkSpacePartitioningDirty();
+				TransformComponent* t = object->GetComponent<TransformComponent>();
+				glm::vec3 value = t->GetPosition();
+				if (axis >= 0) value[axis] = pos[axis];
+				t->SetPosition(value);
 			}
+			markMoved();
+		}
+		if (posDeactivated) undo.EndTransform();
 
-			glm::vec3 rot = transform->GetRotation();
-			const bool rotChanged = DrawVec3Control("Rotation", rot, 1.0f);
-			InspectorTransformGuard(selectedGameObject, "Rotar");
-			if (rotChanged)
+		const glm::vec3 oldRot = transform->GetRotation();
+		glm::vec3 rot = oldRot;
+		rowLabel("Rotation", rotMixed);
+		ImGui::TableSetColumnIndex(2);
+		ImGui::PushItemWidth(-1.0f);
+		const bool rotChanged = ImGui::DragFloat3("##Rotation", glm::value_ptr(rot), 1.0f);
+		ImGui::PopItemWidth();
+		const bool rotActivated = ImGui::IsItemActivated(), rotDeactivated = ImGui::IsItemDeactivated();
+		if (rotActivated) undo.BeginTransform(targets, "Rotar");
+		if (rotChanged)
+		{
+			const int axis = changedAxis(oldRot, rot);
+			for (GameObject* object : targets)
 			{
-				transform->SetRotation(rot);
-				if (scene) scene->MarkSpacePartitioningDirty();
+				TransformComponent* t = object->GetComponent<TransformComponent>();
+				glm::vec3 value = t->GetRotation();
+				if (axis >= 0) value[axis] = rot[axis];
+				t->SetRotation(value);
 			}
+			markMoved();
+		}
+		if (rotDeactivated) undo.EndTransform();
 
-			////////////////////Scale
-			glm::vec3 scl = transform->GetScale();
-			glm::vec3 ogscl = transform->GetScale();
+		const glm::vec3 oldScale = transform->GetScale();
+		glm::vec3 scl = oldScale;
+		rowLabel("Scale", sclMixed);
 
-			ImGui::TableNextRow();
-			ImGui::TableSetColumnIndex(0);
-			ImGui::AlignTextToFramePadding();
-			ImGui::TextUnformatted("Scale");
+		// Escala proporcional: el botón se ve pulsado mientras está activa
+		ImGui::TableSetColumnIndex(1);
+		if (scaleLinked) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+		if (ImGui::Button(scaleLinked ? ICON_FA_LINK : ICON_FA_LINK_SLASH, ImVec2(-1.0f, 0.0f))) scaleLinked = !scaleLinked;
+		if (scaleLinked) ImGui::PopStyleColor();
+		IconTooltip(scaleLinked ? "Escala proporcional: activada" : "Escala proporcional: desactivada");
 
-			ImGui::TableSetColumnIndex(1);
-
-			static bool ScaleFixed = false;
-
-			if (ImGui::Button("&", ImVec2(ImGui::GetItemRectSize().x, 0.0f)))
+		ImGui::TableSetColumnIndex(2);
+		ImGui::PushItemWidth(-1.0f);
+		const bool sclChanged = ImGui::DragFloat3("##Scale", glm::value_ptr(scl), 0.01f);
+		ImGui::PopItemWidth();
+		const bool sclActivated = ImGui::IsItemActivated(), sclDeactivated = ImGui::IsItemDeactivated();
+		if (sclActivated) undo.BeginTransform(targets, "Escalar");
+		if (sclChanged)
+		{
+			const int axis = changedAxis(oldScale, scl);
+			for (GameObject* object : targets)
 			{
-				ScaleFixed = !ScaleFixed;
-			}
-
-			ImGui::TableSetColumnIndex(2);
-
-			ImGui::PushItemWidth(-1.0f);
-			const bool sclChanged = ImGui::DragFloat3("", glm::value_ptr(scl), 0.01f);
-			InspectorTransformGuard(selectedGameObject, "Escalar");
-			if (sclChanged)
-			{
-				if (ScaleFixed)
+				TransformComponent* t = object->GetComponent<TransformComponent>();
+				glm::vec3 value = t->GetScale();
+				if (axis >= 0 && scaleLinked)
 				{
-					if (scl.x != ogscl.x)
-					{
-						transform->SetScale(glm::vec3(scl.x, scl.x, scl.x));
-					}
-					else if (scl.y != ogscl.y)
-					{
-						transform->SetScale(glm::vec3(scl.y, scl.y, scl.y));
-					}
-					else
-					{
-						transform->SetScale(glm::vec3(scl.z, scl.z, scl.z));
-					}
+					// El eje editado marca el factor y los otros dos lo siguen; desde 0 no hay proporción que conservar
+					if (std::abs(oldScale[axis]) > 1e-6f) value *= scl[axis] / oldScale[axis];
+					else value = glm::vec3(scl[axis]);
 				}
-				else
+				else if (axis >= 0)
 				{
-					transform->SetScale(scl);
+					value[axis] = scl[axis];
 				}
-				if (scene) scene->MarkSpacePartitioningDirty();
+				t->SetScale(value);
 			}
-			ImGui::PopItemWidth();
-
-			ImGui::EndTable();
+			markMoved();
 		}
+		if (sclDeactivated) undo.EndTransform();
 
-		if (ImGui::Button("Reset Transform", ImVec2(ImGui::GetItemRectSize().x, 0.0f)))
+		ImGui::EndTable();
+	}
+
+	if (ImGui::Button("Reset Transform", ImVec2(ImGui::GetItemRectSize().x, 0.0f)))
+	{
+		undo.BeginTransform(targets, "Reset Transform");
+		for (GameObject* object : targets)
 		{
-			undo.BeginTransform({ selectedGameObject }, "Reset Transform");
-			transform->SetPosition(glm::vec3(0.0f));
-			transform->SetRotation(glm::vec3(0.0f));
-			transform->SetScale(glm::vec3(1.0f));
-			undo.EndTransform();
-			if (scene) scene->MarkSpacePartitioningDirty();
+			TransformComponent* t = object->GetComponent<TransformComponent>();
+			t->SetPosition(glm::vec3(0.0f));
+			t->SetRotation(glm::vec3(0.0f));
+			t->SetScale(glm::vec3(1.0f));
 		}
-		ImGui::EndDisabled();
+		undo.EndTransform();
+		markMoved();
 	}
 }
 
@@ -654,15 +657,28 @@ void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInsp
 		}
 	}
 
-	if (meshesToInspect.size() > 1)
+	// Sin recurso (el asset se borró o la malla no se ha asignado): se dice y se puede soltar otra
+	const bool hasPrimitive = meshesToInspect[0]->GetPrimitive() != nullptr;
+	if (!hasPrimitive)
 	{
-		ImGui::BulletText("Sub-mallas (Partes): %zu", meshesToInspect.size());
+		if (meshesToInspect[0]->GetMeshUID() != INVALID_UID)
+		{
+			ImGui::TextColored(EditorPalette::LEVEL_WARNING, ICON_FA_TRIANGLE_EXCLAMATION " Malla no encontrada (UID %llu)", (unsigned long long)meshesToInspect[0]->GetMeshUID());
+			ImGui::TextDisabled("Su asset se borró o no se ha importado.");
+		}
+		else
+		{
+			ImGui::TextDisabled("Sin malla asignada.");
+		}
 	}
-	ImGui::BulletText("Vértices: %zu", totalVertices);
-	ImGui::BulletText("Triángulos (Caras): %zu", totalTriangles);
-	ImGui::BulletText("Índices: %zu", totalIndices);
-	ImGui::BulletText("AABB Min: (%.2f, %.2f, %.2f)", bMin.x, bMin.y, bMin.z);
-	ImGui::BulletText("AABB Max: (%.2f, %.2f, %.2f)", bMax.x, bMax.y, bMax.z);
+	else
+	{
+		ImGui::BulletText("Vértices: %zu", totalVertices);
+		ImGui::BulletText("Triángulos (Caras): %zu", totalTriangles);
+		ImGui::BulletText("Índices: %zu", totalIndices);
+		ImGui::BulletText("AABB Min: (%.2f, %.2f, %.2f)", bMin.x, bMin.y, bMin.z);
+		ImGui::BulletText("AABB Max: (%.2f, %.2f, %.2f)", bMax.x, bMax.y, bMax.z);
+	}
 
 	// Las opciones de importación son del asset: se editan en su Inspector
 	const ResourceMesh* meshRes = meshesToInspect[0]->GetMeshResource();
@@ -985,10 +1001,4 @@ void ModuleUI::InspectorUndoGuard(const char* name)
 	// Copia al empezar a usar el widget; al soltarlo se guarda solo si cambió algo
 	if (ImGui::IsItemActivated()) undo.BeginEdit(name);
 	if (ImGui::IsItemDeactivated()) undo.EndEdit(ImGui::IsItemDeactivatedAfterEdit());
-}
-
-void ModuleUI::InspectorTransformGuard(GameObject* object, const char* name)
-{
-	if (ImGui::IsItemActivated()) undo.BeginTransform({ object }, name);
-	if (ImGui::IsItemDeactivated()) undo.EndTransform();
 }

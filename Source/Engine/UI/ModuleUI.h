@@ -63,6 +63,8 @@ private:
 	void HierarchyRowClicked(GameObject* node);
 	void DrawCreateMenuItems(GameObject* parent); // Create Empty, Camera y primitivas (con Undo)
 	void BeginRename(GameObject* object);
+	void CommitRename();
+	std::vector<GameObject*> DraggedHierarchyObjects(GameObject* dropped) const;
 	void HandleHierarchyKeyboard();
 	void DrawInspectorPanel();
 	void DrawTransformInspector(GameObject* selectedGameObject);
@@ -86,7 +88,6 @@ private:
 	CameraComponent* GetEditorCamera() const;
 	// Undo de un widget del Inspector que edita la escena mientras se usa (arrastrar, escribir)
 	void InspectorUndoGuard(const char* name);
-	void InspectorTransformGuard(GameObject* object, const char* name); // igual, con entrada de Transform
 
 	// ----------------- Assets (EditorAssets.cpp) -----------------
 	void DrawAssetsPanel();
@@ -124,13 +125,14 @@ private:
 		ModelImportSettings modelSettings;
 	};
 	void QueueAssetOperation(AssetOperation operation, const std::string& path, const std::string& newPath = std::string());
+	void QueueMoveAssets(const std::string& draggedPath, const std::string& folder);
+	bool IsAssetSelected(const std::string& path) const;
 	void ProcessPendingAssetOperations();
 
 	bool resetLayout = false;
 
 	UndoSystem undo;
 	uint64_t lastSceneLoadVersion = 0;
-	bool wasStopped = true;
 
 	// Vista Scene: herramienta y gizmo
 	Tool currentTool = Tool::Move;
@@ -142,10 +144,13 @@ private:
 	bool gizmoHovered = false;
 	bool gizmoInUse = false;
 	bool gizmoWasInUse = false;
+	float gizmoWrapX = 0.0f, gizmoWrapY = 0.0f; // salto acumulado del cursor al envolver la vista con el gizmo
 	std::vector<std::pair<uint64_t, glm::mat4>> gizmoStartWorld; // matrices de mundo al empezar a arrastrar
 	glm::mat4 gizmoStartMatrix = glm::mat4(1.0f);
 	glm::mat4 gizmoMatrix = glm::mat4(1.0f);
 	bool sceneShowStats = false;
+	float sceneStatsX = 0.0f, sceneStatsY = 0.0f; // sitio de las estadísticas sobre la imagen
+	bool sceneStatsPlaced = false;                // false: arriba a la derecha
 
 	// Hierarchy: buscador, renombrar en la fila y teclado
 	char hierarchySearch[128] = "";
@@ -180,6 +185,7 @@ private:
 	std::vector<uint64_t> hierarchyRows;
 	std::vector<uint64_t> previousHierarchyRows;
 	uint64_t hierarchyRangeAnchorUID = 0;
+	uint64_t pendingHierarchyClickUID = 0; // clic sobre una fila de una selección múltiple: se decide al soltar
 
 	// Visibilidad de ventanas del Editor
 	bool showScene = true;
@@ -195,11 +201,15 @@ private:
 	// Ventana Assets
 	bool assetsFocused = false;
 	std::string assetsCurrentFolder = FileSystem::ASSETS_DIR;
-	std::string selectedAssetPath;
+	std::string selectedAssetPath;                 // el activo (el que muestra el Inspector)
+	std::vector<std::string> selectedAssetPaths;   // todos los seleccionados (Ctrl / Shift)
+	std::string assetsRangeAnchor;                 // último clic sin Shift
+	std::vector<std::string> assetsRowOrder, previousAssetsRowOrder; // orden en que se ven (para Shift)
 	std::unordered_map<std::string, std::vector<FileSystem::DirectoryEntry>> assetsDirectoryCache;
 	uint64_t assetsCacheTime = 0;
 	bool assetsCacheInvalid = true;
 	std::vector<PendingAssetOperation> pendingAssetOperations;
+	std::vector<std::string> pendingDeletePaths; // con varios seleccionados
 	std::string pendingDeletePath;     // asset o carpeta pendiente de confirmar su borrado
 	bool pendingDeleteIsFolder = false;
 	bool openDeletePopup = false;
@@ -218,6 +228,9 @@ private:
 	// Inspector del asset: lo que se edita y lo que hay en el .meta (Apply/Revert)
 	bool inspectorShowsAsset = false;
 	uint64_t inspectorSelectionRevision = 0;
+	bool scaleLinked = false; // escala proporcional del Transform en el Inspector
+	char inspectorNameBuffer[128] = ""; // nombre del objeto mientras se edita en el Inspector
+	bool inspectorNameEditing = false;
 	std::string editingSettingsPath;
 	TextureImportSettings editingTextureSettings;
 	ModelImportSettings editingModelSettings;
