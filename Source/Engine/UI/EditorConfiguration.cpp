@@ -1,6 +1,7 @@
 // Ventanas Configuration y Z-Buffer del editor
 #include "ModuleUI.h"
 #include "EditorIcons.h"
+#include "EditorWidgets.h"
 #include "../Engine.h"
 #include "../Window/Window.h"
 #include "../Input/Input.h"
@@ -168,7 +169,9 @@ void ModuleUI::DrawConfigurationPanel()
 				int h = curH;
 				bool sizeChanged = false;
 				sizeChanged |= ImGui::DragInt("Ancho (px)", &w, 2.0f, Window::MIN_WIDTH, 3840);
+				EditorWidgets::WrapMouseWhileDragging();
 				sizeChanged |= ImGui::DragInt("Alto (px)", &h, 2.0f, Window::MIN_HEIGHT, 2160);
+				EditorWidgets::WrapMouseWhileDragging();
 				if (sizeChanged)
 				{
 					win->SetSize(w, h);
@@ -361,7 +364,9 @@ void ModuleUI::DrawConfigurationPanel()
 					ImGui::SeparatorText("Parámetros de Proyección");
 					ImGui::SliderFloat("Campo de Visión (FOV)", &cam->fov, 10.0f, 120.0f, "%.1f deg");
 					ImGui::DragFloat("Plano Cercano (Near)", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
+					EditorWidgets::WrapMouseWhileDragging();
 					ImGui::DragFloat("Plano Lejano (Far)", &cam->farPlane, 1.0f, 10.0f, 2000.0f, "%.1f");
+					EditorWidgets::WrapMouseWhileDragging();
 					bool ortho = cam->IsOrthographic();
 					if (ImGui::Checkbox("Ortográfica (Iso)", &ortho))
 					{
@@ -372,7 +377,9 @@ void ModuleUI::DrawConfigurationPanel()
 					ImGui::SeparatorText("Navegación y Control");
 					// La posición sale del pivote y de la distancia a él
 					glm::vec3 pivot = cam->GetPivot();
-					if (ImGui::DragFloat3("Pivote", glm::value_ptr(pivot), 0.1f))
+					const bool pivotChanged = ImGui::DragFloat3("Pivote", glm::value_ptr(pivot), 0.1f);
+					EditorWidgets::WrapMouseWhileDragging();
+					if (pivotChanged)
 					{
 						cam->SetPivot(pivot);
 					}

@@ -48,6 +48,13 @@ namespace EditorWidgets
 		return pressed;
 	}
 
+	// Llamar justo después de un DragFloat/DragInt: mientras se arrastra, el cursor da la vuelta por los bordes de la
+	// ventana (como en Unity) y el valor sigue cambiando sin tope
+	void WrapMouseWhileDragging();
+
+	// Mueve el cursor del sistema a una posición de ImGui (coordenadas del escritorio de ImGui) dentro de ese viewport
+	void WarpMouse(const ImGuiViewport* viewport, const ImVec2& position);
+
 	inline const char* GetComponentTypeName(ComponentType type)
 	{
 		switch (type)

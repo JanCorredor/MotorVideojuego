@@ -1282,6 +1282,7 @@ void ModuleUI::DrawAssetInspector()
 	{
 		ImGui::SeparatorText("Opciones de Importado (Modelo)");
 		ImGui::DragFloat("Escala Global", &editingModelSettings.globalScale, 0.01f, 0.001f, 100.0f, "%.3f");
+		EditorWidgets::WrapMouseWhileDragging();
 		if (editingModelSettings.globalScale <= 0.0f) editingModelSettings.globalScale = 0.001f;
 		ImGui::Checkbox("Convertir unidades del FBX a metros", &editingModelSettings.convertUnits);
 		static const char* upAxes[] = { "+Y arriba", "+Z arriba", "+X arriba", "-Z arriba", "-X arriba", "-Y arriba" };

@@ -538,6 +538,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 		ImGui::TableSetColumnIndex(2);
 		ImGui::PushItemWidth(-1.0f);
 		const bool posChanged = ImGui::DragFloat3("##Position", glm::value_ptr(pos), 0.1f);
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::PopItemWidth();
 		const bool posActivated = ImGui::IsItemActivated(), posDeactivated = ImGui::IsItemDeactivated();
 		if (posActivated) undo.BeginTransform(targets, "Mover");
@@ -561,6 +562,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 		ImGui::TableSetColumnIndex(2);
 		ImGui::PushItemWidth(-1.0f);
 		const bool rotChanged = ImGui::DragFloat3("##Rotation", glm::value_ptr(rot), 1.0f);
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::PopItemWidth();
 		const bool rotActivated = ImGui::IsItemActivated(), rotDeactivated = ImGui::IsItemDeactivated();
 		if (rotActivated) undo.BeginTransform(targets, "Rotar");
@@ -594,6 +596,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 		ImGui::TableSetColumnIndex(2);
 		ImGui::PushItemWidth(-1.0f);
 		const bool sclChanged = ImGui::DragFloat3("##Scale", glm::value_ptr(scl), 0.01f);
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::PopItemWidth();
 		const bool sclActivated = ImGui::IsItemActivated(), sclDeactivated = ImGui::IsItemDeactivated();
 		if (sclActivated) undo.BeginTransform(targets, "Escalar");
@@ -867,6 +870,7 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 		if (cam->IsOrthographic())
 		{
 			camModified |= ImGui::DragFloat("Tamaño (mitad del alto)", &cam->orthoSize, 0.05f, 0.01f, 1000.0f, "%.2f");
+			EditorWidgets::WrapMouseWhileDragging();
 			InspectorUndoGuard("Cámara");
 		}
 		else
@@ -875,8 +879,10 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 			InspectorUndoGuard("Cámara");
 		}
 		camModified |= ImGui::DragFloat("Near Plane", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
+		EditorWidgets::WrapMouseWhileDragging();
 		InspectorUndoGuard("Cámara");
 		camModified |= ImGui::DragFloat("Far Plane", &cam->farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
+		EditorWidgets::WrapMouseWhileDragging();
 		InspectorUndoGuard("Cámara");
 
 		char displayLabel[16];

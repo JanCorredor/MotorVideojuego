@@ -18,7 +18,6 @@
 
 #include <imgui.h>
 #include <ImGuizmo.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -233,10 +232,13 @@ void ModuleUI::DrawSceneToolbar(CameraComponent* camera)
 		ImGui::TextDisabled("Pasos con Ctrl pulsado");
 		ImGui::SetNextItemWidth(120.0f);
 		ImGui::DragFloat("Mover", &snapMove, 0.01f, 0.001f, 100.0f, "%.3g");
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::SetNextItemWidth(120.0f);
 		ImGui::DragFloat("Rotar", &snapRotate, 0.5f, 0.1f, 180.0f, "%.3g");
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::SetNextItemWidth(120.0f);
 		ImGui::DragFloat("Escalar", &snapScale, 0.01f, 0.001f, 10.0f, "%.3g");
+		EditorWidgets::WrapMouseWhileDragging();
 		if (ImGui::Button("Restablecer")) { snapMove = 0.25f; snapRotate = 15.0f; snapScale = 0.1f; }
 		ImGui::EndPopup();
 	}
@@ -283,8 +285,10 @@ void ModuleUI::DrawSceneToolbar(CameraComponent* camera)
 		if (ImGui::Checkbox("Ortográfica (Iso)", &ortho)) camera->SetOrthographic(ortho);
 		ImGui::SetNextItemWidth(160.0f);
 		ImGui::DragFloat("Near", &camera->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
+		EditorWidgets::WrapMouseWhileDragging();
 		ImGui::SetNextItemWidth(160.0f);
 		ImGui::DragFloat("Far", &camera->farPlane, 1.0f, 10.0f, 10000.0f, "%.0f");
+		EditorWidgets::WrapMouseWhileDragging();
 		float speed = camera->GetMovementSpeed();
 		ImGui::SetNextItemWidth(160.0f);
 		if (ImGui::SliderFloat("Velocidad", &speed, 0.05f, 500.0f, "%.2f", ImGuiSliderFlags_Logarithmic)) camera->SetMovementSpeed(speed);
@@ -929,8 +933,7 @@ void ModuleUI::DrawTransformGizmo(const ImVec2& imagePos, const ImVec2& imageSiz
 		else if (realMouse.y >= imagePos.y + imageSize.y - margin) jumpY = -(imageSize.y - 4.0f * margin);
 		if (jumpX != 0.0f || jumpY != 0.0f)
 		{
-			// Con varias ventanas de ImGui la posición del ratón es la del escritorio
-			SDL_WarpMouseGlobal(realMouse.x + jumpX, realMouse.y + jumpY);
+			EditorWidgets::WarpMouse(ImGui::GetWindowViewport(), ImVec2(realMouse.x + jumpX, realMouse.y + jumpY));
 			gizmoWrapX -= jumpX;
 			gizmoWrapY -= jumpY;
 		}
