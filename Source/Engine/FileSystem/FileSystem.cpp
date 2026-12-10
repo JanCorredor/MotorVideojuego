@@ -161,32 +161,29 @@ namespace FileSystem
 		if (engineResourcesSearched) return engineResourcesDir;
 		engineResourcesSearched = true;
 
-		// Junto al exe (la build la copia allí), sus padres (el repo) y el directorio de trabajo
-		std::vector<fs::path> candidates;
+		// Debe estar junto al ejecutable (CMake la copia allí en post-build y el zip de Release la incluye)
 		const std::string exeDir = GetExecutableDir();
 		if (!exeDir.empty())
 		{
 			try
 			{
-				const fs::path dir = fs::u8path(exeDir);
-				candidates.push_back(dir);
-				candidates.push_back(dir / "..");
-				candidates.push_back(dir / ".." / "..");
+				const fs::path candidate = fs::u8path(exeDir) / ENGINE_RESOURCES_DIR;
+				if (DirectoryExistsOnDisk(candidate))
+				{
+					engineResourcesDir = PathToString(candidate.lexically_normal());
+				}
 			}
 			catch (...) {}
 		}
-		candidates.push_back(fs::path("."));
-		candidates.push_back(fs::path(".."));
-
-		for (const fs::path& candidate : candidates)
+		else if (DirectoryExistsOnDisk(fs::path(".") / ENGINE_RESOURCES_DIR))
 		{
-			if (DirectoryExistsOnDisk(candidate / ENGINE_RESOURCES_DIR))
-			{
-				engineResourcesDir = PathToString((candidate / ENGINE_RESOURCES_DIR).lexically_normal());
-				break;
-			}
+			engineResourcesDir = PathToString((fs::path(".") / ENGINE_RESOURCES_DIR).lexically_normal());
 		}
-		if (engineResourcesDir.empty()) LOG_WARNING("[FileSystem] No se encontró la carpeta '%s' del motor", ENGINE_RESOURCES_DIR);
+
+		if (engineResourcesDir.empty())
+		{
+			LOG_WARNING("[FileSystem] No se encontró la carpeta '%s' junto al ejecutable: se usará la fuente por defecto de ImGui.", ENGINE_RESOURCES_DIR);
+		}
 		return engineResourcesDir;
 	}
 

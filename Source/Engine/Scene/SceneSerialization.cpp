@@ -144,25 +144,30 @@ bool Scene::Save(const std::string& filePath) const
 	currentScenePath = FileSystem::ToProjectRelativePath(targetSavePath);
 	sceneDirty = false;
 	UpdateWindowTitle();
-
-	const std::string statePath = EditorStatePath(currentScenePath);
-	if (!statePath.empty())
-	{
-		nlohmann::json state;
-		state["version"] = EDITOR_STATE_VERSION;
-		state["selected"] = selected ? (uint64_t)selected->GetUUID() : 0; // el activo
-		state["selection"] = GetSelectionUIDs();
-		if (const CameraComponent* editorCamera = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
-		{
-			nlohmann::json view = nlohmann::json::object();
-			editorCamera->SaveEditorView(view);
-			state["editorView"] = std::move(view);
-		}
-		FileSystem::WriteText(statePath, state.dump(1, '\t', false, nlohmann::json::error_handler_t::replace));
-	}
+	SaveEditorState();
 
 	LOG("[Scene] Escena guardada con éxito en '%s' (%zu GameObjects totales)", targetSavePath.c_str(), sceneEntities.size());
 	return true;
+}
+
+void Scene::SaveEditorState() const
+{
+	if (currentScenePath.empty() || !Engine::GetInstance().IsStopped()) return;
+
+	const std::string statePath = EditorStatePath(currentScenePath);
+	if (statePath.empty()) return;
+
+	nlohmann::json state;
+	state["version"] = EDITOR_STATE_VERSION;
+	state["selected"] = selected ? (uint64_t)selected->GetUUID() : 0; // el activo
+	state["selection"] = GetSelectionUIDs();
+	if (const CameraComponent* editorCamera = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
+	{
+		nlohmann::json view = nlohmann::json::object();
+		editorCamera->SaveEditorView(view);
+		state["editorView"] = std::move(view);
+	}
+	FileSystem::WriteText(statePath, state.dump(1, '\t', false, nlohmann::json::error_handler_t::replace));
 }
 
 bool Scene::Load(const std::string& filePath)
@@ -182,17 +187,36 @@ bool Scene::Load(const std::string& filePath)
 		return false;
 	}
 
+	const std::string nextRelativePath = FileSystem::ToProjectRelativePath(resolvedScenePath);
+	if (!currentScenePath.empty() && currentScenePath != nextRelativePath && Engine::GetInstance().IsStopped())
+	{
+		SaveEditorState();
+	}
+
 	const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-	const nlohmann::json editorState = ReadEditorState(FileSystem::ToProjectRelativePath(resolvedScenePath));
+	const nlohmann::json editorState = ReadEditorState(nextRelativePath);
 	if (!LoadFromJson(root, resolvedScenePath, editorState))
 	{
 		return false;
 	}
 
-	currentScenePath = FileSystem::ToProjectRelativePath(resolvedScenePath);
+	currentScenePath = nextRelativePath;
 	sceneDirty = false;
 	++sceneLoadVersion;
 	UpdateWindowTitle();
+
+	// Si la escena aún no tenía cámara de editor guardada en Library/EditorState, encuadramos su geometría
+	const auto editorViewIt = editorState.find("editorView");
+	if (editorViewIt == editorState.end() || !editorViewIt->is_object())
+	{
+		if (CameraComponent* editorCamera = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
+		{
+			const AABB sceneBounds = sceneRoot.GetHierarchyAABB();
+			if (sceneBounds.IsValid()) editorCamera->FrameBoundsInstant(sceneBounds);
+			else editorCamera->ResetCamera();
+		}
+		SaveEditorState();
+	}
 	return true;
 }
 

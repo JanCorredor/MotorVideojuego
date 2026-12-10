@@ -703,28 +703,97 @@ void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInsp
 		ImGui::SetItemTooltip("Selecciona el modelo en Assets: sus opciones se editan en el Inspector del asset");
 	}
 
-	// Soltar una malla de Assets (la de un modelo desplegado) la sustituye; con varias no se sabe cuál
+	// Seleccionar cualquier malla registrada (primitivas o importadas) o soltarla desde Assets
 	ImGui::Spacing();
-	const bool singleMesh = meshesToInspect.size() == 1;
-	ImGui::BeginDisabled(!singleMesh);
+	ImGui::SeparatorText("Malla asignada");
+	auto assignMeshUID = [&](UID newMeshUID)
+	{
+		undo.RecordSnapshot("Cambiar malla");
+		for (MeshComponent* m : meshesToInspect)
+		{
+			m->SetMesh(newMeshUID);
+		}
+		if (Scene* scene = Engine::GetInstance().scene.get())
+		{
+			scene->MarkSpacePartitioningDirty();
+			scene->MarkSceneDirty();
+		}
+	};
+
+	ResourceManager* resources = Engine::GetInstance().resources.get();
+	std::string currentMeshLabel = "(Sin malla)";
+	if (meshesToInspect.size() > 1)
+	{
+		const UID firstUID = meshesToInspect[0]->GetMeshUID();
+		const bool mixedMesh = std::any_of(meshesToInspect.begin() + 1, meshesToInspect.end(),
+			[firstUID](const MeshComponent* m) { return m->GetMeshUID() != firstUID; });
+		if (mixedMesh) currentMeshLabel = "— Varias mallas —";
+		else if (meshRes) currentMeshLabel = meshRes->GetName();
+	}
+	else if (meshRes)
+	{
+		currentMeshLabel = meshRes->IsBuiltIn()
+			? (meshRes->GetName() + " (Primitiva)")
+			: (meshRes->GetName() + "  [" + FileSystem::GetFileName(meshRes->GetAssetPath()) + "]");
+	}
+	else if (meshesToInspect[0]->GetMeshUID() != INVALID_UID)
+	{
+		currentMeshLabel = "(Malla no encontrada)";
+	}
+
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	if (ImGui::BeginCombo("##MeshSelectorCombo", currentMeshLabel.c_str()))
+	{
+		static ImGuiTextFilter meshFilter;
+		if (ImGui::IsWindowAppearing())
+		{
+			ImGui::SetKeyboardFocusHere();
+			meshFilter.Clear();
+		}
+		meshFilter.Draw("Buscar##MeshFilter", -FLT_MIN);
+		ImGui::Separator();
+
+		const UID activeMeshUID = meshesToInspect[0]->GetMeshUID();
+		if (meshFilter.PassFilter("Ninguna Sin malla"))
+		{
+			if (ImGui::Selectable("Ninguna (Sin malla)", activeMeshUID == INVALID_UID))
+			{
+				assignMeshUID(INVALID_UID);
+			}
+		}
+
+		if (resources)
+		{
+			const std::vector<const Resource*> availableMeshes = resources->GetResourcesOfType(ResourceType::Mesh);
+			for (const Resource* res : availableMeshes)
+			{
+				const std::string itemLabel = res->IsBuiltIn()
+					? (res->GetName() + " (Primitiva)")
+					: (res->GetName() + "  [" + FileSystem::GetFileName(res->GetAssetPath()) + "]");
+				if (!meshFilter.PassFilter(itemLabel.c_str())) continue;
+
+				ImGui::PushID((const void*)(uintptr_t)res->GetUID());
+				if (ImGui::Selectable(itemLabel.c_str(), res->GetUID() == activeMeshUID))
+				{
+					assignMeshUID(res->GetUID());
+				}
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndCombo();
+	}
+
 	ImGui::Button(ICON_FA_DRAW_POLYGON "  Arrastra aquí una malla de Assets", ImVec2(-FLT_MIN, 0.0f));
-	ImGui::EndDisabled();
-	if (singleMesh && ImGui::BeginDragDropTarget())
+	if (ImGui::BeginDragDropTarget())
 	{
 		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MESH))
 		{
 			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(payload->Data, payload->DataSize);
-			undo.RecordSnapshot("Cambiar malla");
-			meshesToInspect[0]->SetMesh(asset.uid);
-			if (Scene* scene = Engine::GetInstance().scene.get())
-			{
-				scene->MarkSpacePartitioningDirty();
-				scene->MarkSceneDirty();
-			}
+			assignMeshUID(asset.uid);
 		}
 		ImGui::EndDragDropTarget();
 	}
-	ImGui::SetItemTooltip(singleMesh ? "Despliega un modelo en Assets y arrastra una de sus mallas" : "Hay varias mallas: selecciona un objeto con una sola");
+	ImGui::SetItemTooltip("Selecciona una malla del desplegable superior o arrastra una malla desde Assets");
 
 	ImGui::Spacing();
 	ImGui::SeparatorText("Visualización de Normales");
@@ -818,24 +887,93 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 		ImGui::TextDisabled("Sin textura difusa asignada (arrastra un PNG/JPG/DDS a la ventana).");
 	}
 
-	// Soltar una textura de Assets la pone en todos los materiales que se están editando
+	// Seleccionar cualquier textura importada o soltarla desde Assets la aplica a los materiales editados
 	ImGui::Spacing();
+	auto assignTextureUID = [&](UID newTexUID, bool enableTexture)
+	{
+		undo.RecordSnapshot("Cambiar textura");
+		for (MaterialComponent* m : materialsToInspect)
+		{
+			m->SetTexture(newTexUID);
+			m->SetUseTexture(enableTexture);
+		}
+		if (Scene* scene = Engine::GetInstance().scene.get()) scene->MarkSceneDirty();
+	};
+
+	ResourceManager* resources = Engine::GetInstance().resources.get();
+	std::string currentTexLabel = "Ninguna (Sin textura)";
+	if (materialsToInspect.size() > 1)
+	{
+		const UID firstUID = primaryMat->GetTextureUID();
+		const bool mixedTex = std::any_of(materialsToInspect.begin() + 1, materialsToInspect.end(),
+			[firstUID](const MaterialComponent* m) { return m->GetTextureUID() != firstUID; });
+		if (mixedTex) currentTexLabel = "— Varias texturas —";
+		else if (texRes) currentTexLabel = FileSystem::GetFileName(texRes->GetAssetPath());
+	}
+	else if (texRes)
+	{
+		currentTexLabel = FileSystem::GetFileName(texRes->GetAssetPath());
+	}
+	else if (primaryMat->IsTextureMissing())
+	{
+		currentTexLabel = "(Textura no encontrada)";
+	}
+
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	if (ImGui::BeginCombo("##TextureSelectorCombo", currentTexLabel.c_str()))
+	{
+		static ImGuiTextFilter texFilter;
+		if (ImGui::IsWindowAppearing())
+		{
+			ImGui::SetKeyboardFocusHere();
+			texFilter.Clear();
+		}
+		texFilter.Draw("Buscar##TextureFilter", -FLT_MIN);
+		ImGui::Separator();
+
+		const UID activeTexUID = primaryMat->GetTextureUID();
+		if (texFilter.PassFilter("Ninguna Sin textura"))
+		{
+			if (ImGui::Selectable("Ninguna (Sin textura)", activeTexUID == INVALID_UID))
+			{
+				assignTextureUID(INVALID_UID, false);
+			}
+		}
+
+		if (resources)
+		{
+			const std::vector<const Resource*> availableTextures = resources->GetResourcesOfType(ResourceType::Texture);
+			for (const Resource* res : availableTextures)
+			{
+				const std::string itemLabel = FileSystem::GetFileName(res->GetAssetPath());
+				if (!texFilter.PassFilter(itemLabel.c_str()) && !texFilter.PassFilter(res->GetAssetPath().c_str())) continue;
+
+				ImGui::PushID((const void*)(uintptr_t)res->GetUID());
+				if (ImGui::Selectable(itemLabel.c_str(), res->GetUID() == activeTexUID))
+				{
+					assignTextureUID(res->GetUID(), true);
+				}
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("%s", res->GetAssetPath().c_str());
+				}
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndCombo();
+	}
+
 	ImGui::Button(ICON_FA_IMAGE "  Arrastra aquí una textura de Assets", ImVec2(-FLT_MIN, 0.0f));
 	if (ImGui::BeginDragDropTarget())
 	{
 		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_TEXTURE))
 		{
 			const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(payload->Data, payload->DataSize);
-			undo.RecordSnapshot("Cambiar textura");
-			for (MaterialComponent* m : materialsToInspect)
-			{
-				m->SetTexture(asset.uid);
-				m->SetUseTexture(true);
-			}
-			if (Scene* scene = Engine::GetInstance().scene.get()) scene->MarkSceneDirty();
+			assignTextureUID(asset.uid, true);
 		}
 		ImGui::EndDragDropTarget();
 	}
+	ImGui::SetItemTooltip("Selecciona una textura del desplegable superior o arrastra una textura desde Assets");
 
 	unsigned int activeId = primaryMat->GetActiveTextureID();
 	if (activeId != 0)
@@ -876,21 +1014,46 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 		}
 		if (cam->IsOrthographic())
 		{
-			camModified |= ImGui::DragFloat("Tamaño (mitad del alto)", &cam->orthoSize, 0.05f, 0.01f, 1000.0f, "%.2f");
+			float orthoSize = cam->orthoSize;
+			const bool orthoChanged = ImGui::DragFloat("Tamaño (mitad del alto)", &orthoSize, 0.05f, 0.01f, 1000.0f, "%.2f");
 			EditorWidgets::WrapMouseWhileDragging();
 			InspectorUndoGuard("Cámara");
+			if (orthoChanged)
+			{
+				cam->orthoSize = orthoSize;
+				camModified = true;
+			}
 		}
 		else
 		{
-			camModified |= ImGui::SliderFloat("FOV (Grados)", &cam->fov, 10.0f, 120.0f, "%.1f");
+			float fov = cam->fov;
+			const bool fovChanged = ImGui::SliderFloat("FOV (Grados)", &fov, 10.0f, 120.0f, "%.1f");
 			InspectorUndoGuard("Cámara");
+			if (fovChanged)
+			{
+				cam->fov = fov;
+				camModified = true;
+			}
 		}
-		camModified |= ImGui::DragFloat("Near Plane", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
+		float nearPlane = cam->nearPlane;
+		const bool nearChanged = ImGui::DragFloat("Near Plane", &nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
 		EditorWidgets::WrapMouseWhileDragging();
 		InspectorUndoGuard("Cámara");
-		camModified |= ImGui::DragFloat("Far Plane", &cam->farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
+		if (nearChanged)
+		{
+			cam->nearPlane = nearPlane;
+			camModified = true;
+		}
+
+		float farPlane = cam->farPlane;
+		const bool farChanged = ImGui::DragFloat("Far Plane", &farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
 		EditorWidgets::WrapMouseWhileDragging();
 		InspectorUndoGuard("Cámara");
+		if (farChanged)
+		{
+			cam->farPlane = farPlane;
+			camModified = true;
+		}
 
 		char displayLabel[16];
 		snprintf(displayLabel, sizeof(displayLabel), "Display %d", cam->targetDisplay + 1);
@@ -912,8 +1075,13 @@ void ModuleUI::DrawCameraInspector(GameObject* selectedGameObject)
 
 		ImGui::Spacing();
 		ImGui::SeparatorText("Frustum Culling");
-		camModified |= ImGui::Checkbox("Frustum Culling de esta cámara", &cam->frustumCulling);
-		InspectorUndoGuard("Cámara");
+		bool frustumCulling = cam->frustumCulling;
+		if (ImGui::Checkbox("Frustum Culling de esta cámara", &frustumCulling))
+		{
+			undo.RecordSnapshot("Frustum Culling");
+			cam->frustumCulling = frustumCulling;
+			camModified = true;
+		}
 		if (camModified)
 		{
 			selectedGameObject->NotifySceneModified();
@@ -973,9 +1141,19 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 			}
 			else
 			{
+				ResourceManager* resources = Engine::GetInstance().resources.get();
 				auto mat = std::make_unique<MaterialComponent>(selectedGameObject);
 				mat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
-				mat->SetUseTexture(false);
+				const UID prevTexUID = selectedGameObject->GetLastTextureUID();
+				if (prevTexUID != INVALID_UID && resources != nullptr && resources->GetResource(prevTexUID) != nullptr)
+				{
+					mat->SetTexture(prevTexUID);
+					mat->SetUseTexture(true);
+				}
+				else
+				{
+					mat->SetUseTexture(false);
+				}
 				undo.RecordSnapshot("Añadir componente");
 				selectedGameObject->AddComponent(std::move(mat));
 			}
@@ -987,7 +1165,13 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 			}
 			else
 			{
-				auto mesh = std::make_unique<MeshComponent>(selectedGameObject, ResourceManager::GetBuiltInMeshUID(PrimitiveType::Cube));
+				ResourceManager* resources = Engine::GetInstance().resources.get();
+				UID meshUID = selectedGameObject->GetLastMeshUID();
+				if (meshUID == INVALID_UID || resources == nullptr || resources->GetResource(meshUID) == nullptr)
+				{
+					meshUID = ResourceManager::GetBuiltInMeshUID(PrimitiveType::Cube);
+				}
+				auto mesh = std::make_unique<MeshComponent>(selectedGameObject, meshUID);
 				undo.RecordSnapshot("Añadir componente");
 				selectedGameObject->AddComponent(std::move(mesh));
 				if (scene) scene->MarkSpacePartitioningDirty();

@@ -686,7 +686,7 @@ void ModuleUI::HandleSceneAssetDrop(const ImVec2& imagePos, const ImVec2& imageS
 	else if (const ImGuiPayload* scenePayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_SCENE))
 	{
 		const EditorDragDrop::AssetPayload asset = EditorDragDrop::ReadAssetPayload(scenePayload->Data, scenePayload->DataSize);
-		scene->RequestLoadScene(asset.path);
+		RequestLoadSceneWithGuard(asset.path);
 	}
 	ImGui::EndDragDropTarget();
 }

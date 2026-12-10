@@ -69,7 +69,7 @@ namespace EditorTheme
 		const std::string iconFontPath = fontsDir + "/" + EDITOR_ICON_FONT_FILE;
 		if (resources.empty() || !FileExistsUtf8(iconFontPath))
 		{
-			LOG_ERROR("[ImGui] Falta la fuente de iconos '%s': el editor se verá sin iconos.", iconFontPath.c_str());
+			LOG_WARNING("[ImGui] Falta la fuente de iconos '%s': el editor se verá sin iconos.", iconFontPath.c_str());
 			return;
 		}
 

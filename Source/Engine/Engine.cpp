@@ -135,7 +135,17 @@ bool Engine::Update()
     PrepareUpdate();
 
     if (input->GetWindowEvent(WE_QUIT) == true)
-        ret = false;
+    {
+        if (IsStopped() && scene && scene->IsSceneDirty() && ui && !ui->IsExitConfirmed())
+        {
+            input->ClearWindowEvent(WE_QUIT);
+            ui->RequestExitWithGuard();
+        }
+        else
+        {
+            ret = false;
+        }
+    }
 
     if (ret == true)
         ret = PreUpdate();

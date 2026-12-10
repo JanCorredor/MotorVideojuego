@@ -1,6 +1,7 @@
 #include "Scene.h"
 
 #include "../Engine.h"
+#include "../FileSystem/FileSystem.h"
 #include "../Window/Window.h"
 #include "../Render/Render.h"
 #include "../Input/Input.h"
@@ -58,7 +59,15 @@ bool Scene::Start()
 	editorCameraObj->AddComponent(std::move(camComp));
 	LOG("[Scene] Instanciada 'EditorCamera' interna en posición (0.0, 1.0, 5.0)");
 
-	// Instance Game Camera (Main Camera para la ventana Game)
+	// Por requisito de entrega, al arrancar el motor se abre automáticamente la escena de la ciudad si existe
+	constexpr const char* STARTUP_SCENE_PATH = "Assets/Scenes/Street.scene";
+	if (FileSystem::Exists(STARTUP_SCENE_PATH) && Load(STARTUP_SCENE_PATH))
+	{
+		LOG("[Scene] Escena inicial '%s' cargada automáticamente (%zu entidades registradas)", STARTUP_SCENE_PATH, sceneEntities.size());
+		return true;
+	}
+
+	// Respaldo: escena vacía con Main Camera si no existe Street.scene
 	auto gameCamObj = std::make_unique<GameObject>("Main Camera");
 	auto gameCamTrans = std::make_unique<TransformComponent>(gameCamObj.get());
 	gameCamTrans->SetPosition(glm::vec3(0.0f, 2.0f, 7.0f));
@@ -136,6 +145,10 @@ bool Scene::PostUpdate()
 bool Scene::CleanUp()
 {
 	LOG("[Scene] Limpiando entidades de la escena (%zu entidades)...", sceneEntities.size());
+	if (Engine::GetInstance().IsStopped())
+	{
+		SaveEditorState();
+	}
 	playSnapshot.clear();
 	pendingPlayRestore = false;
 	octree.Clear();
@@ -449,9 +462,12 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		GameObject* parentNode = current.parentNode;
 		if (!src) continue;
 
-		// El clon copia el transform local y Register lo conserva bajo su nuevo padre
+		// El clon copia el transform local y Register lo conserva bajo su nuevo padre; solo la raíz recibe sufijo (1), (2)...
 		std::unique_ptr<GameObject> clone = src->Duplicate();
-		clone->SetName(MakeUniqueName(src->GetName()));
+		if (duplicatedRoot == nullptr)
+		{
+			clone->SetName(MakeUniqueName(src->GetName()));
+		}
 		GameObject* registeredClone = Register(std::move(clone), parentNode);
 
 		if (duplicatedRoot == nullptr)
@@ -587,9 +603,18 @@ void Scene::UpdateWindowTitle() const
 
 void Scene::NewScene()
 {
+	if (Engine::GetInstance().IsStopped())
+	{
+		SaveEditorState();
+	}
 	isLoadingOrInitializing = true;
 	ClearScene();
 	++sceneLoadVersion;
+
+	if (CameraComponent* editorCam = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
+	{
+		editorCam->ResetCamera();
+	}
 
 	// Instanciar Main Camera por defecto en la nueva escena
 	auto gameCamObj = std::make_unique<GameObject>("Main Camera");
