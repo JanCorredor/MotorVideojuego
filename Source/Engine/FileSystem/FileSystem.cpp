@@ -410,6 +410,33 @@ namespace FileSystem
 		return WriteBinary(projectPath, text.data(), text.size());
 	}
 
+	bool ReadDiskText(const std::string& diskPathUtf8, std::string& outText)
+	{
+		outText.clear();
+		std::ifstream file;
+		try
+		{
+			file.open(fs::u8path(diskPathUtf8), std::ios::binary | std::ios::ate);
+		}
+		catch (...)
+		{
+			return false;
+		}
+		if (!file.is_open()) return false;
+
+		const std::streamsize size = file.tellg();
+		if (size < 0) return false;
+		file.seekg(0, std::ios::beg);
+
+		outText.resize(static_cast<size_t>(size));
+		if (size > 0 && !file.read(outText.data(), size))
+		{
+			outText.clear();
+			return false;
+		}
+		return true;
+	}
+
 	bool GetFileInfo(const std::string& projectPath, uint64_t& outSize, int64_t& outLastWrite)
 	{
 		std::error_code ec;

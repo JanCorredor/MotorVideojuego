@@ -22,6 +22,7 @@
 
 #include "../Geometry/AABB.h"
 #include "../Geometry/Frustum.h"
+#include "../FileSystem/FileSystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,12 +35,15 @@
 
 
 // -----------------------------------------------------------------------------
-// Helper: compila y enlaza un programa de shaders registrando cualquier error
+// Helper: compila y enlaza un programa de shaders registrando cualquier error.
+// Devuelve 0 si algo falla: quien lo usa debe saltarse ese pase
 // -----------------------------------------------------------------------------
-static unsigned int BuildProgram(const char* vertexSource, const char* fragmentSource, const char* label)
+static unsigned int BuildProgram(const char* vertexSource, const char* fragmentSource, const char* label,
+	const std::string& vertexPath, const std::string& fragmentPath)
 {
 	char infoLog[512];
 	int success = 0;
+	bool ok = true;
 
 	unsigned int vs = glCreateShader(GL_VERTEX_SHADER);
 	glShaderSource(vs, 1, &vertexSource, NULL);
@@ -47,7 +51,8 @@ static unsigned int BuildProgram(const char* vertexSource, const char* fragmentS
 	glGetShaderiv(vs, GL_COMPILE_STATUS, &success);
 	if (!success) {
 		glGetShaderInfoLog(vs, 512, NULL, infoLog);
-		LOG_ERROR("[OpenGL] Error compilando Vertex Shader (%s): %s", label, infoLog);
+		LOG_ERROR("[OpenGL] Error compilando Vertex Shader (%s) '%s': %s", label, vertexPath.c_str(), infoLog);
+		ok = false;
 	} else {
 		LOG("[OpenGL] Vertex Shader (%s) compilado con éxito", label);
 	}
@@ -58,26 +63,63 @@ static unsigned int BuildProgram(const char* vertexSource, const char* fragmentS
 	glGetShaderiv(fs, GL_COMPILE_STATUS, &success);
 	if (!success) {
 		glGetShaderInfoLog(fs, 512, NULL, infoLog);
-		LOG_ERROR("[OpenGL] Error compilando Fragment Shader (%s): %s", label, infoLog);
+		LOG_ERROR("[OpenGL] Error compilando Fragment Shader (%s) '%s': %s", label, fragmentPath.c_str(), infoLog);
+		ok = false;
 	} else {
 		LOG("[OpenGL] Fragment Shader (%s) compilado con éxito", label);
 	}
 
-	unsigned int program = glCreateProgram();
-	glAttachShader(program, vs);
-	glAttachShader(program, fs);
-	glLinkProgram(program);
-	glGetProgramiv(program, GL_LINK_STATUS, &success);
-	if (!success) {
-		glGetProgramInfoLog(program, 512, NULL, infoLog);
-		LOG_ERROR("[OpenGL] Error enlazando Shader Program (%s): %s", label, infoLog);
-	} else {
-		LOG("[OpenGL] Shader Program (%s) enlazado exitosamente (Program ID: %u)", label, program);
+	unsigned int program = 0;
+	if (ok) {
+		program = glCreateProgram();
+		glAttachShader(program, vs);
+		glAttachShader(program, fs);
+		glLinkProgram(program);
+		glGetProgramiv(program, GL_LINK_STATUS, &success);
+		if (!success) {
+			glGetProgramInfoLog(program, 512, NULL, infoLog);
+			LOG_ERROR("[OpenGL] Error enlazando Shader Program (%s) '%s' + '%s': %s", label, vertexPath.c_str(), fragmentPath.c_str(), infoLog);
+			glDeleteProgram(program);
+			program = 0;
+		} else {
+			LOG("[OpenGL] Shader Program (%s) enlazado exitosamente (Program ID: %u)", label, program);
+		}
 	}
 
 	glDeleteShader(vs);
 	glDeleteShader(fs);
 	return program;
+}
+
+// -1 sin consultar a GL si el programa no se cargó (glGetUniformLocation(0) da GL_INVALID_VALUE)
+static int UniformLocation(unsigned int program, const char* name)
+{
+	return program != 0 ? glGetUniformLocation(program, name) : -1;
+}
+
+// Lee EditorResources/Shaders/<name>.vert y <name>.frag y los compila. 0 si falta un fichero o no compila
+static unsigned int BuildProgramFromFiles(const char* name, const char* label)
+{
+	const std::string& resources = FileSystem::GetEngineResourcesDir();
+	// Sin EditorResources/ el error muestra dónde debería estar (junto al exe)
+	const std::string shadersDir = (resources.empty() ? FileSystem::GetExecutableDir() + FileSystem::ENGINE_RESOURCES_DIR : resources) + "/Shaders";
+	const std::string vertexPath = shadersDir + "/" + name + ".vert";
+	const std::string fragmentPath = shadersDir + "/" + name + ".frag";
+
+	std::string vertexSource;
+	std::string fragmentSource;
+	bool ok = true;
+	if (!FileSystem::ReadDiskText(vertexPath, vertexSource)) {
+		LOG_ERROR("[OpenGL] No se pudo leer el Vertex Shader (%s): '%s'", label, vertexPath.c_str());
+		ok = false;
+	}
+	if (!FileSystem::ReadDiskText(fragmentPath, fragmentSource)) {
+		LOG_ERROR("[OpenGL] No se pudo leer el Fragment Shader (%s): '%s'", label, fragmentPath.c_str());
+		ok = false;
+	}
+	if (!ok) return 0;
+
+	return BuildProgram(vertexSource.c_str(), fragmentSource.c_str(), label, vertexPath, fragmentPath);
 }
 
 Render::Render() : Module()
@@ -121,155 +163,20 @@ bool Render::Awake()
 bool Render::Start() {
 	LOG("render start");
 
-	const char* vertexShaderSource = "#version 460 core\n"
-		"layout (location = 0) in vec3 aPos;\n"
-		"layout (location = 1) in vec3 aNormal;\n"
-		"layout (location = 2) in vec2 aTexCoords;\n"
-		"out vec3 FragPos;\n"
-		"out vec3 Normal;\n"
-		"out vec2 TexCoords;\n"
-		"uniform mat4 model;\n"
-		"uniform mat4 view;\n"
-		"uniform mat4 projection;\n"
-		"void main()\n"
-		"{\n"
-		"   FragPos = vec3(model * vec4(aPos, 1.0));\n"
-		"   Normal = mat3(transpose(inverse(model))) * aNormal;\n"
-		"   TexCoords = aTexCoords;\n"
-		"   gl_Position = projection * view * vec4(FragPos, 1.0);\n"
-		"}\0";
-
-	const char* fragmentShaderSource = "#version 460 core\n"
-		"out vec4 FragColor;\n"
-		"in vec3 FragPos;\n"
-		"in vec3 Normal;\n"
-		"in vec2 TexCoords;\n"
-		"uniform vec4 uColor;\n"         
-		"uniform bool uUseTexture;\n"
-		"uniform bool uLighting;\n"
-		"uniform sampler2D uTexture;\n"
-		"void main()\n"
-		"{\n"
-		"   vec4 objectColor = uColor;\n"
-		"   if (uUseTexture) {\n"
-		"       objectColor *= texture(uTexture, TexCoords);\n" 
-		"   }\n"
-		"\n"
-		"   // Alpha Test: Descarte de píxeles transparentes para corte de profundidad correcto\n"
-		"   if (objectColor.a < 0.05)\n"
-		"       discard;\n"
-		"\n"
-		"   vec3 result = objectColor.rgb;\n"
-		"   if (uLighting) {\n"
-		"       vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));\n"
-		"       vec3 norm = normalize(Normal);\n"
-		"       float ambientStrength = 0.25;\n"
-		"       vec3 ambient = ambientStrength * vec3(1.0);\n"
-		"       float diff = max(dot(norm, lightDir), 0.0);\n"
-		"       vec3 diffuse = diff * vec3(1.0);\n"
-		"       result = (ambient + diffuse) * objectColor.rgb;\n"
-		"   }\n"
-		"   FragColor = vec4(result, objectColor.a);\n"
-		"}\0";
-
-	shaderProgram = BuildProgram(vertexShaderSource, fragmentShaderSource, "Scene");
+	// GLSL en EditorResources/Shaders/<nombre>.vert y .frag; un programa que falla queda en 0 y su pase no se dibuja
+	shaderProgram = BuildProgramFromFiles("scene", "Scene");
 
 	/////////////////////  Line Shader (grid, ejes, normales y contorno de selección) /////////////////////////////
-	const char* lineVS = "#version 460 core\n"
-		"layout (location = 0) in vec3 aPos;\n"
-		"uniform mat4 model;\n"
-		"uniform mat4 view;\n"
-		"uniform mat4 projection;\n"
-		"void main()\n"
-		"{\n"
-		"   gl_Position = projection * view * model * vec4(aPos, 1.0);\n"
-		"}\0";
-
-	const char* lineFS = "#version 460 core\n"
-		"out vec4 FragColor;\n"
-		"uniform vec3 uLineColor;\n"
-		"void main()\n"
-		"{\n"
-		"   FragColor = vec4(uLineColor, 1.0);\n"
-		"}\0";
-
-	lineShaderProgram = BuildProgram(lineVS, lineFS, "Line");
+	lineShaderProgram = BuildProgramFromFiles("line", "Line");
 
 	/////////////////////  Single Color Shader (Stencil Outline) /////////////////////////////
-	const char* singleColorVS = 
-		"#version 460 core\n"
-		"layout (location = 0) in vec3 aPos;\n"
-		"layout (location = 1) in vec3 aNormal;\n"
-		"uniform mat4 model;\n"
-		"uniform mat4 view;\n"
-		"uniform mat4 projection;\n"
-		"uniform float outlineWidth;\n"
-		"\n"
-		"void main()\n"
-		"{\n"
-		"   vec4 clipPos = projection * view * model * vec4(aPos, 1.0);\n"
-		"   if (length(aNormal) > 1e-5)\n"
-		"   {\n"
-		"       vec3 worldNormal = normalize(mat3(transpose(inverse(model))) * aNormal);\n"
-		"       vec4 clipNormal = projection * view * vec4(worldNormal, 0.0);\n"
-		"       float len = length(clipNormal.xy);\n"
-		"       if (len > 1e-5)\n"
-		"       {\n"
-		"           clipPos.xy += (clipNormal.xy / len) * outlineWidth * clipPos.w;\n"
-		"       }\n"
-		"   }\n"
-		"   gl_Position = clipPos;\n"
-		"}\0";
-
-	const char* singleColorFS = 
-		"#version 460 core\n"
-		"out vec4 FragColor;\n"
-		"uniform vec3 uColor;\n"
-		"void main()\n"
-		"{\n"
-		"   FragColor = vec4(uColor, 1.0);\n"
-		"}\0";
-
-	singleColorShaderProgram = BuildProgram(singleColorVS, singleColorFS, "SingleColor");
+	singleColorShaderProgram = BuildProgramFromFiles("single_color", "SingleColor");
 
 	///////////////////////////////////// Z Buffer //////////////////////////////////////////////////////////////
-	const char* depthVS = R"(#version 460 core
-	layout (location = 0) in vec2 aPos;
-	layout (location = 1) in vec2 aTexCoords;
-	out vec2 TexCoords;
-	void main() {
-		TexCoords = aTexCoords;
-		gl_Position = vec4(aPos, 0.0, 1.0);
-	})";
-
-	const char* depthFS = R"(#version 460 core
-	out vec4 FragColor;
-	in vec2 TexCoords;
-
-	uniform sampler2D depthMap;
-	uniform float nearPlane;
-	uniform float farPlane;
-
-	float LinearizeDepth(float depth) {
-		float z = depth * 2.0 - 1.0; // De [0, 1] a NDC [-1, 1]
-		return (2.0 * nearPlane * farPlane) / (farPlane + nearPlane - z * (farPlane - nearPlane));
-	}
-
-	void main() {
-		float depthVal = texture(depthMap, TexCoords).r;
-    
-		// Convertir a profundidad lineal en unidades del mundo
-		float linearDepth = LinearizeDepth(depthVal);
-    
-		// Normalizar respecto a una distancia visiva razonable (ej. hasta 50 unidades)
-		// o escalar exponencialmente para resaltar el degradado de grises
-		float c = linearDepth / (farPlane * 0.1); // Multiplicar por un factor para ajustar la sensibilidad
-		c = clamp(c, 0.0, 1.0);
-
-		FragColor = vec4(vec3(c), 1.0);
-	})";
-
-	depthDebugProgram = BuildProgram(depthVS, depthFS, "DepthLinearizer");
+	depthDebugProgram = BuildProgramFromFiles("depth_linearizer", "DepthLinearizer");
+	du.nearPlane = UniformLocation(depthDebugProgram, "nearPlane");
+	du.farPlane = UniformLocation(depthDebugProgram, "farPlane");
+	du.depthMap = UniformLocation(depthDebugProgram, "depthMap");
 
 	// Cuadrilátero para renderizar en pantalla completa el shader
 	float quadVertices[] = {
@@ -294,27 +201,8 @@ bool Render::Start() {
 	glBindVertexArray(0);
 
 	/////////////////////  Gizmos (AABB, frustum, Octree, rayo: color por vértice, una sola llamada) /////////////
-	const char* gizmoVS = "#version 460 core\n"
-		"layout (location = 0) in vec3 aPos;\n"
-		"layout (location = 1) in vec3 aColor;\n"
-		"uniform mat4 viewProjection;\n"
-		"out vec3 vColor;\n"
-		"void main()\n"
-		"{\n"
-		"   vColor = aColor;\n"
-		"   gl_Position = viewProjection * vec4(aPos, 1.0);\n"
-		"}\0";
-
-	const char* gizmoFS = "#version 460 core\n"
-		"in vec3 vColor;\n"
-		"out vec4 FragColor;\n"
-		"void main()\n"
-		"{\n"
-		"   FragColor = vec4(vColor, 1.0);\n"
-		"}\0";
-
-	gizmoProgram = BuildProgram(gizmoVS, gizmoFS, "Gizmos");
-	gizmoViewProjection = glGetUniformLocation(gizmoProgram, "viewProjection");
+	gizmoProgram = BuildProgramFromFiles("gizmos", "Gizmos");
+	gizmoViewProjection = UniformLocation(gizmoProgram, "viewProjection");
 
 	glGenVertexArrays(1, &gizmoVAO);
 	glGenBuffers(1, &gizmoVBO);
@@ -331,24 +219,24 @@ bool Render::Start() {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 	// Ubicaciones de uniforms: se consultan una sola vez
-	u.model = glGetUniformLocation(shaderProgram, "model");
-	u.view = glGetUniformLocation(shaderProgram, "view");
-	u.projection = glGetUniformLocation(shaderProgram, "projection");
-	u.color = glGetUniformLocation(shaderProgram, "uColor");
-	u.useTexture = glGetUniformLocation(shaderProgram, "uUseTexture");
-	u.texture = glGetUniformLocation(shaderProgram, "uTexture");
-	u.lighting = glGetUniformLocation(shaderProgram, "uLighting");
+	u.model = UniformLocation(shaderProgram, "model");
+	u.view = UniformLocation(shaderProgram, "view");
+	u.projection = UniformLocation(shaderProgram, "projection");
+	u.color = UniformLocation(shaderProgram, "uColor");
+	u.useTexture = UniformLocation(shaderProgram, "uUseTexture");
+	u.texture = UniformLocation(shaderProgram, "uTexture");
+	u.lighting = UniformLocation(shaderProgram, "uLighting");
 
-	lu.model = glGetUniformLocation(lineShaderProgram, "model");
-	lu.view = glGetUniformLocation(lineShaderProgram, "view");
-	lu.projection = glGetUniformLocation(lineShaderProgram, "projection");
-	lu.color = glGetUniformLocation(lineShaderProgram, "uLineColor");
+	lu.model = UniformLocation(lineShaderProgram, "model");
+	lu.view = UniformLocation(lineShaderProgram, "view");
+	lu.projection = UniformLocation(lineShaderProgram, "projection");
+	lu.color = UniformLocation(lineShaderProgram, "uLineColor");
 
-	scu.model = glGetUniformLocation(singleColorShaderProgram, "model");
-	scu.view = glGetUniformLocation(singleColorShaderProgram, "view");
-	scu.projection = glGetUniformLocation(singleColorShaderProgram, "projection");
-	scu.color = glGetUniformLocation(singleColorShaderProgram, "uColor");
-	scu.outlineWidth = glGetUniformLocation(singleColorShaderProgram, "outlineWidth");
+	scu.model = UniformLocation(singleColorShaderProgram, "model");
+	scu.view = UniformLocation(singleColorShaderProgram, "view");
+	scu.projection = UniformLocation(singleColorShaderProgram, "projection");
+	scu.color = UniformLocation(singleColorShaderProgram, "uColor");
+	scu.outlineWidth = UniformLocation(singleColorShaderProgram, "outlineWidth");
 
 	// Buffers persistentes para el dibujo de depuración
 	glGenVertexArrays(1, &debugVAO);
@@ -380,80 +268,14 @@ void Render::CreateGridResources()
 {
 	// Rejilla infinita: un cuadrado a pantalla completa; cada píxel deshace vista y proyección y corta el rayo con el
 	// plano. Las líneas miden ~1 píxel (fwidth), el espaciado (1, 10, 100...) depende de la distancia y se desvanecen
-	const char* gridVS = R"(#version 460 core
-	layout (location = 0) in vec2 aPos;
-	uniform mat4 invViewProjection;
-	out vec3 nearPoint;
-	out vec3 farPoint;
-	vec3 Unproject(vec3 p)
-	{
-		vec4 r = invViewProjection * vec4(p, 1.0);
-		return r.xyz / r.w;
-	}
-	void main()
-	{
-		nearPoint = Unproject(vec3(aPos, -1.0));
-		farPoint = Unproject(vec3(aPos, 1.0));
-		gl_Position = vec4(aPos, 0.0, 1.0);
-	})";
-
-	const char* gridFS = R"(#version 460 core
-	in vec3 nearPoint;
-	in vec3 farPoint;
-	out vec4 FragColor;
-	uniform mat4 viewProjection;
-	uniform int planeAxis;      // 0: plano XZ | 1: plano XY | 2: plano ZY
-	uniform vec3 fadeOrigin;
-	uniform float fadeDistance;
-	uniform float lodHeight;    // distancia al plano: decide el espaciado
-	uniform float cellSize;     // espaciado base de la rejilla
-
-	float GridLine(vec2 coord, float spacing)
-	{
-		vec2 c = coord / spacing;
-		vec2 d = fwidth(c);
-		vec2 g = abs(fract(c - 0.5) - 0.5) / max(d, vec2(1e-6));
-		return 1.0 - min(min(g.x, g.y), 1.0);
-	}
-
-	void main()
-	{
-		vec3 dir = farPoint - nearPoint;
-		float denom = (planeAxis == 0) ? dir.y : ((planeAxis == 1) ? dir.z : dir.x);
-		float origin = (planeAxis == 0) ? nearPoint.y : ((planeAxis == 1) ? nearPoint.z : nearPoint.x);
-		if (abs(denom) < 1e-8) discard;
-		float t = -origin / denom;
-		if (t < 0.0 || t > 1.0) discard;
-
-		vec3 p = nearPoint + t * dir;
-		vec2 coord = (planeAxis == 0) ? p.xz : ((planeAxis == 1) ? p.xy : p.zy);
-
-		// Profundidad del punto del plano: los objetos tapan la rejilla
-		vec4 clip = viewProjection * vec4(p, 1.0);
-		gl_FragDepth = (clip.z / clip.w) * 0.5 + 0.5;
-
-		// Espaciado 10^n, mezclado suavemente con el nivel siguiente
-		float lod = max(0.0, log(max(lodHeight / cellSize, 1e-3)) / log(10.0) - 0.35);
-		float spacing = cellSize * pow(10.0, floor(lod));
-		float blend = fract(lod);
-
-		float dist = length(p - fadeOrigin);
-		float minorFade = 1.0 - smoothstep(fadeDistance * 0.15, fadeDistance * 0.6, dist);
-		float minor = GridLine(coord, spacing) * (1.0 - blend) * minorFade;
-		float major = GridLine(coord, spacing * 10.0);
-		float alpha = max(minor * 0.30, major * 0.50) * (1.0 - smoothstep(fadeDistance * 0.35, fadeDistance, dist));
-		if (alpha < 0.01) discard;
-		FragColor = vec4(vec3(0.62), alpha);
-	})";
-
-	gridProgram = BuildProgram(gridVS, gridFS, "InfiniteGrid");
-	gu.invViewProjection = glGetUniformLocation(gridProgram, "invViewProjection");
-	gu.viewProjection = glGetUniformLocation(gridProgram, "viewProjection");
-	gu.planeAxis = glGetUniformLocation(gridProgram, "planeAxis");
-	gu.fadeOrigin = glGetUniformLocation(gridProgram, "fadeOrigin");
-	gu.fadeDistance = glGetUniformLocation(gridProgram, "fadeDistance");
-	gu.lodHeight = glGetUniformLocation(gridProgram, "lodHeight");
-	gu.cellSize = glGetUniformLocation(gridProgram, "cellSize");
+	gridProgram = BuildProgramFromFiles("infinite_grid", "InfiniteGrid");
+	gu.invViewProjection = UniformLocation(gridProgram, "invViewProjection");
+	gu.viewProjection = UniformLocation(gridProgram, "viewProjection");
+	gu.planeAxis = UniformLocation(gridProgram, "planeAxis");
+	gu.fadeOrigin = UniformLocation(gridProgram, "fadeOrigin");
+	gu.fadeDistance = UniformLocation(gridProgram, "fadeDistance");
+	gu.lodHeight = UniformLocation(gridProgram, "lodHeight");
+	gu.cellSize = UniformLocation(gridProgram, "cellSize");
 
 	LOG("[Render] Grid infinita (shader) creada");
 }
@@ -817,10 +639,13 @@ void Render::RenderScene()
 		cameraPos = camera->GetWorldPosition();
 	}
 
-	glUniformMatrix4fv(u.view, 1, GL_FALSE, glm::value_ptr(view));
-	glUniformMatrix4fv(u.projection, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniform1i(u.lighting, settings.lighting ? 1 : 0);
-	glUniform1i(u.texture, 0);
+	// Sin programa Scene no se dibujan las mallas (sin programa activo glUniform da GL_INVALID_OPERATION)
+	if (shaderProgram != 0) {
+		glUniformMatrix4fv(u.view, 1, GL_FALSE, glm::value_ptr(view));
+		glUniformMatrix4fv(u.projection, 1, GL_FALSE, glm::value_ptr(projection));
+		glUniform1i(u.lighting, settings.lighting ? 1 : 0);
+		glUniform1i(u.texture, 0);
+	}
 
 	// -------------------------------------------------------------------------
 	// Frustum culling (con la Main Camera si se pide) y dibujo
@@ -839,7 +664,7 @@ void Render::RenderScene()
 	}
 
 	stats.scene = CollectVisibleObjects(cullViewProj, frustumCulling);
-	DrawObjects(visibleObjects, cameraPos);
+	if (shaderProgram != 0) DrawObjects(visibleObjects, cameraPos);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
 	// "Shaded Wireframe": las aristas de las mallas encima del sombreado
@@ -851,7 +676,7 @@ void Render::RenderScene()
 	// -------------------------------------------------------------------------
 	// PASE DE LINEARIZACIÓN DEL Z-BUFFER (Para ImGui)
 	// -------------------------------------------------------------------------
-	if (settings.showDepthBuffer && linearDepthTexture != 0 && depthTextureBuffer != 0)
+	if (settings.showDepthBuffer && linearDepthTexture != 0 && depthTextureBuffer != 0 && depthDebugProgram != 0)
 	{
 		// 1. Guardar estados actuales para no contaminar el pipeline
 		GLboolean depthTestWasEnabled = glIsEnabled(GL_DEPTH_TEST);
@@ -865,12 +690,12 @@ void Render::RenderScene()
 		float nearP = camera ? camera->nearPlane : 0.1f;
 		float farP = camera ? camera->farPlane : 100.0f;
 
-		glUniform1f(glGetUniformLocation(depthDebugProgram, "nearPlane"), nearP);
-		glUniform1f(glGetUniformLocation(depthDebugProgram, "farPlane"), farP);
+		glUniform1f(du.nearPlane, nearP);
+		glUniform1f(du.farPlane, farP);
 
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, depthTextureBuffer);
-		glUniform1i(glGetUniformLocation(depthDebugProgram, "depthMap"), 0);
+		glUniform1i(du.depthMap, 0);
 
 		glBindVertexArray(depthDebugVAO);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -938,6 +763,9 @@ bool Render::CleanUp()
 	if (lineShaderProgram != 0) { glDeleteProgram(lineShaderProgram); lineShaderProgram = 0; }
 	if (singleColorShaderProgram != 0) { glDeleteProgram(singleColorShaderProgram); singleColorShaderProgram = 0; }
 	if (gizmoProgram != 0) { glDeleteProgram(gizmoProgram); gizmoProgram = 0; }
+	if (depthDebugProgram != 0) { glDeleteProgram(depthDebugProgram); depthDebugProgram = 0; }
+	if (depthDebugVBO != 0) { glDeleteBuffers(1, &depthDebugVBO); depthDebugVBO = 0; }
+	if (depthDebugVAO != 0) { glDeleteVertexArrays(1, &depthDebugVAO); depthDebugVAO = 0; }
 
 	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración y Grid)");
 	return true;
@@ -1044,7 +872,7 @@ void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection)
 	Scene* scene = Engine::GetInstance().scene.get();
 	GameObject* selected = scene ? scene->GetSelected() : nullptr;
 
-	const bool wantNormals = settings.normals != NormalsMode::None;
+	const bool wantNormals = settings.normals != NormalsMode::None && lineShaderProgram != 0;
 	const bool wantOutline = settings.highlightSelection && scene != nullptr && scene->HasSelection();
 	if (!wantNormals && !wantOutline) return;
 
@@ -1258,6 +1086,8 @@ void Render::DrawShadedWireframe(const std::vector<GameObject*>& objects, const 
 	ZoneScoped;
 #endif
 
+	if (singleColorShaderProgram == 0) return;
+
 	glUseProgram(singleColorShaderProgram);
 	glUniformMatrix4fv(scu.view, 1, GL_FALSE, glm::value_ptr(view));
 	glUniformMatrix4fv(scu.projection, 1, GL_FALSE, glm::value_ptr(projection));
@@ -1372,6 +1202,8 @@ void Render::DrawSelectionOutline(const std::vector<GameObject*>& roots, const G
 	ZoneScoped;
 #endif
 
+	if (singleColorShaderProgram == 0) return;
+
 	// El objeto activo y sus hijos con el color del contorno; el resto de la selección, algo más claro
 	struct OutlineNode { GameObject* go; bool activeGroup; };
 	std::stack<OutlineNode> stack;
@@ -1473,10 +1305,12 @@ void Render::RenderGame()
 	glm::mat4 projection = camera->GetProjectionMatrix(aspectRatio);
 	glm::vec3 cameraPos = glm::vec3(gameCameraObj->GetWorldMatrix()[3]);
 
-	glUniformMatrix4fv(u.view, 1, GL_FALSE, glm::value_ptr(view));
-	glUniformMatrix4fv(u.projection, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniform1i(u.lighting, settings.lighting ? 1 : 0);
-	glUniform1i(u.texture, 0);
+	if (shaderProgram != 0) {
+		glUniformMatrix4fv(u.view, 1, GL_FALSE, glm::value_ptr(view));
+		glUniformMatrix4fv(u.projection, 1, GL_FALSE, glm::value_ptr(projection));
+		glUniform1i(u.lighting, settings.lighting ? 1 : 0);
+		glUniform1i(u.texture, 0);
+	}
 
 	stats.game = CollectVisibleObjects(projection * view, camera->frustumCulling);
 
@@ -1484,7 +1318,7 @@ void Render::RenderGame()
 	bool prevHighlight = settings.highlightSelection;
 	settings.highlightSelection = false;
 
-	DrawObjects(visibleObjects, cameraPos);
+	if (shaderProgram != 0) DrawObjects(visibleObjects, cameraPos);
 
 	settings.highlightSelection = prevHighlight;
 

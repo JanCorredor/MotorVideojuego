@@ -62,6 +62,9 @@ namespace FileSystem
 	bool ReadText(const std::string& projectPath, std::string& outText);
 	bool WriteText(const std::string& projectPath, const std::string& text);
 
+	// Lee un fichero con ruta de disco UTF-8 (p. ej. dentro de GetEngineResourcesDir()), sin tocar los saltos de línea
+	bool ReadDiskText(const std::string& diskPathUtf8, std::string& outText);
+
 	// outLastWrite es opaco: solo sirve para comparar
 	bool GetFileInfo(const std::string& projectPath, uint64_t& outSize, int64_t& outLastWrite);
 

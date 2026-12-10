@@ -140,6 +140,11 @@ private:
 	unsigned int depthDebugVAO = 0, depthDebugVBO = 0;
 	unsigned int linearDepthTexture = 0;
 
+	struct DepthDebugUniforms
+	{
+		int nearPlane = -1, farPlane = -1, depthMap = -1;
+	} du;
+
 	struct SceneUniforms
 	{
 		int model = -1, view = -1, projection = -1;
