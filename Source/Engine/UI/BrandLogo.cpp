@@ -24,7 +24,7 @@ namespace
 		return ImVec2(center.x + x * c - y * s, center.y + x * s + y * c);
 	}
 
-	// Dibuja la mitad trasera (sin(angle) < 0) o delantera del anillo
+	// Dibuja la mitad trasera (sin(angle) < 0) o delantera del anillo: negro con un borde claro que lo separa de fondos oscuros
 	void DrawRingHalf(ImDrawList* drawList, const ImVec2& center, float radius, float tilt, float thickness, float alpha, bool front)
 	{
 		constexpr int SEGMENTS = 48;
@@ -35,8 +35,9 @@ namespace
 			const float angle = start + PI * static_cast<float>(i) / SEGMENTS;
 			points[i] = RingPoint(center, radius, angle, tilt);
 		}
-		drawList->AddPolyline(points, SEGMENTS + 1, front ? Color(150, 200, 255, alpha) : Color(90, 140, 200, alpha * 0.55f),
-			ImDrawFlags_None, thickness);
+		const float ringAlpha = front ? alpha : alpha * 0.55f;
+		drawList->AddPolyline(points, SEGMENTS + 1, Color(210, 210, 210, ringAlpha), ImDrawFlags_None, thickness * 1.8f);
+		drawList->AddPolyline(points, SEGMENTS + 1, Color(0, 0, 0, ringAlpha), ImDrawFlags_None, thickness);
 	}
 }
 
@@ -52,8 +53,8 @@ namespace BrandLogo
 		const float ringThickness = (size * 0.022f > 1.0f) ? size * 0.022f : 1.0f;
 
 		// Halo suave detras del logo
-		drawList->AddCircleFilled(center, size * 0.46f, Color(58, 121, 187, alpha * 0.10f), 64);
-		drawList->AddCircleFilled(center, size * 0.36f, Color(58, 121, 187, alpha * 0.12f), 64);
+		drawList->AddCircleFilled(center, size * 0.46f, Color(80, 80, 80, alpha * 0.10f), 64);
+		drawList->AddCircleFilled(center, size * 0.36f, Color(80, 80, 80, alpha * 0.12f), 64);
 
 		// Mitad trasera del anillo (queda detras del cubo)
 		DrawRingHalf(drawList, center, ringRadius, tilt, ringThickness, alpha, false);
@@ -70,9 +71,9 @@ namespace BrandLogo
 		const ImVec2 left[4]  = { center, v[3], v[4], v[5] };
 		const ImVec2 right[4] = { center, v[1], v[2], v[3] };
 
-		drawList->AddConvexPolyFilled(top, 4, Color(120, 176, 236, alpha));   // cara superior (luz)
-		drawList->AddConvexPolyFilled(left, 4, Color(58, 121, 187, alpha));   // cara izquierda (acento #3A79BB)
-		drawList->AddConvexPolyFilled(right, 4, Color(34, 78, 128, alpha));   // cara derecha (sombra)
+		drawList->AddConvexPolyFilled(top, 4, Color(120, 120, 120, alpha));   // cara superior (luz)
+		drawList->AddConvexPolyFilled(left, 4, Color(80, 80, 80, alpha));   // cara izquierda (color principal)
+		drawList->AddConvexPolyFilled(right, 4, Color(46, 46, 46, alpha));   // cara derecha (sombra)
 
 		// "M" grabada sobre las dos caras frontales
 		const float inset = 0.28f;
@@ -85,10 +86,10 @@ namespace BrandLogo
 		const ImVec2 mPoints[5] = {
 			Lerp(bottomLeft, topLeft, 0.0f), Lerp(bottomLeft, topLeft, 1.0f) , middle,
 			Lerp(bottomRight, topRight, 1.0f), Lerp(bottomRight, topRight, 0.0f) };
-		drawList->AddPolyline(mPoints, 5, Color(235, 244, 255, alpha * 0.95f), ImDrawFlags_None, size * 0.045f);
+		drawList->AddPolyline(mPoints, 5, Color(242, 242, 242, alpha * 0.95f), ImDrawFlags_None, size * 0.045f);
 
 		// Aristas finas para definir el volumen
-		const ImU32 edge = Color(200, 228, 255, alpha * 0.55f);
+		const ImU32 edge = Color(170, 170, 170, alpha * 0.55f);
 		const float edgeThickness = (size * 0.012f > 1.0f) ? size * 0.012f : 1.0f;
 		drawList->AddPolyline(v, 6, edge, ImDrawFlags_Closed, edgeThickness);
 		drawList->AddLine(center, v[5], edge, edgeThickness);
@@ -101,7 +102,7 @@ namespace BrandLogo
 		const ImVec2 moon = RingPoint(center, ringRadius, moonAngle + 0.9f, tilt);
 		const bool moonInFront = std::sin(moonAngle + 0.9f) >= 0.0f;
 		drawList->AddCircleFilled(moon, size * 0.045f, Color(255, 255, 255, alpha * (moonInFront ? 1.0f : 0.35f)), 16);
-		drawList->AddCircleFilled(moon, size * 0.075f, Color(150, 200, 255, alpha * (moonInFront ? 0.25f : 0.08f)), 16);
+		drawList->AddCircleFilled(moon, size * 0.075f, Color(200, 200, 200, alpha * (moonInFront ? 0.25f : 0.08f)), 16);
 	}
 
 	void Widget(float size, float time, float alpha)
@@ -123,7 +124,7 @@ namespace BrandLogo
 		const float subtitleSize = titleSize * 0.36f;
 		const ImVec2 subtitleExtent = font->CalcTextSizeA(subtitleSize, FLT_MAX, 0.0f, subtitle);
 		const ImVec2 subtitlePos(topLeft.x + (titleExtent.x - subtitleExtent.x), topLeft.y + titleExtent.y * 0.98f);
-		drawList->AddText(font, subtitleSize, subtitlePos, Color(120, 176, 236, alpha), subtitle);
+		drawList->AddText(font, subtitleSize, subtitlePos, Color(140, 140, 140, alpha), subtitle);
 
 		const float width = (titleExtent.x > subtitleExtent.x) ? titleExtent.x : subtitleExtent.x;
 		return ImVec2(width, titleExtent.y + subtitleExtent.y);

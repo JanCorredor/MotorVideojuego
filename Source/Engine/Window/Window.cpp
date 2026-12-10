@@ -17,6 +17,10 @@ bool Window::Awake()
 {
 	LOG("[SDL3] Inicializando subsistema de video...");
 	
+	// Icono de la ventana y la barra de tareas: el recurso 1 del ejecutable, el mismo .ico generado desde BrandLogo
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, "1");
+
 	if (SDL_Init(SDL_INIT_VIDEO) != true)
 	{
 		LOG_ERROR("[SDL3] No se pudo inicializar SDL_VIDEO: %s", SDL_GetError());

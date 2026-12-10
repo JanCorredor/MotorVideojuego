@@ -105,6 +105,20 @@ if(WIN32)
             $<TARGET_FILE_DIR:MotorVideojuego>/EditorResources
     )
 
+    # Icono del motor: BrandIcon dibuja BrandLogo en un .ico al compilar y el .rc lo incrusta en el ejecutable
+    add_executable(BrandIcon Tools/BrandIcon/BrandIcon.cpp Source/Engine/UI/BrandLogo.cpp)
+    target_include_directories(BrandIcon PRIVATE Source/Engine/UI)
+    target_link_libraries(BrandIcon PRIVATE imgui::imgui)
+    set_target_properties(BrandIcon PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Tools)
+    set(ENGINE_ICON ${CMAKE_BINARY_DIR}/generated/MarujaEngine.ico)
+    add_custom_command(OUTPUT ${ENGINE_ICON}
+        COMMAND BrandIcon ${ENGINE_ICON}
+        DEPENDS BrandIcon
+        COMMENT "Generando el icono del motor desde BrandLogo"
+    )
+    configure_file(Tools/BrandIcon/EngineIcon.rc.in ${CMAKE_BINARY_DIR}/generated/EngineIcon.rc @ONLY)
+    target_sources(MotorVideojuego PRIVATE ${ENGINE_ICON} ${CMAKE_BINARY_DIR}/generated/EngineIcon.rc)
+
     # Asegura la ruta para la depuración en Visual Studio
     set_target_properties(MotorVideojuego PROPERTIES
         VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MotorVideojuego>;%PATH%"

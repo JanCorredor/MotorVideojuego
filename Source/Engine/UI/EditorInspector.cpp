@@ -474,8 +474,9 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 	TransformComponent* transform = selectedGameObject->GetComponent<TransformComponent>();
 	if (transform == nullptr) return;
 
-	// Se editan todos los seleccionados con Transform. Se muestran los valores del activo; el eje que se toca
-	// pasa a valer lo mismo en todos (como en Unity) y la escala proporcional conserva la de cada uno
+	// Se editan todos los seleccionados con Transform y se muestran los valores del activo. Arrastrando o tecleando, el
+	// activo toma el valor nuevo y los demás se desplazan lo mismo: conservan su separación. La escala proporcional
+	// multiplica la de cada uno por el mismo factor
 	std::vector<GameObject*> targets;
 	if (scene)
 	{
@@ -505,6 +506,12 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 		for (int i = 0; i < 3; ++i) if (before[i] != after[i]) return i;
 		return -1;
 	};
+	// Cada objeto suma la misma diferencia que el activo en ese eje (al teclear, ImGui aplica cada pulsación y la suma
+	// de diferencias acaba igual que el número escrito)
+	auto applyAxis = [](glm::vec3& value, int axis, float edited, float previous)
+	{
+		if (axis >= 0) value[axis] += edited - previous;
+	};
 	auto markMoved = [&]()
 	{
 		if (scene) for (GameObject* object : targets) scene->MarkSpacePartitioningDirty(object);
@@ -517,7 +524,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 		if (mixed)
 		{
 			ImGui::TextColored(EditorPalette::LEVEL_WARNING, "%s *", label);
-			ImGui::SetItemTooltip("Valores distintos entre los seleccionados: el eje que edites se iguala en todos");
+			ImGui::SetItemTooltip("Valores distintos entre los seleccionados.\nAl editar se desplazan todos lo mismo y conservan su separación.");
 		}
 		else
 		{
@@ -549,7 +556,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 			{
 				TransformComponent* t = object->GetComponent<TransformComponent>();
 				glm::vec3 value = t->GetPosition();
-				if (axis >= 0) value[axis] = pos[axis];
+				if (axis >= 0) applyAxis(value, axis, pos[axis], oldPos[axis]);
 				t->SetPosition(value);
 			}
 			markMoved();
@@ -573,7 +580,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 			{
 				TransformComponent* t = object->GetComponent<TransformComponent>();
 				glm::vec3 value = t->GetRotation();
-				if (axis >= 0) value[axis] = rot[axis];
+				if (axis >= 0) applyAxis(value, axis, rot[axis], oldRot[axis]);
 				t->SetRotation(value);
 			}
 			markMoved();
@@ -615,7 +622,7 @@ void ModuleUI::DrawTransformInspector(GameObject* selectedGameObject)
 				}
 				else if (axis >= 0)
 				{
-					value[axis] = scl[axis];
+					applyAxis(value, axis, scl[axis], oldScale[axis]);
 				}
 				t->SetScale(value);
 			}
