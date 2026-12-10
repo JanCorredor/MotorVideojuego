@@ -497,7 +497,8 @@ void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection
 	{
 		const float planeCoord = (planeAxis == 0) ? cameraPos.y : ((planeAxis == 1) ? cameraPos.z : cameraPos.x);
 		lodHeight = std::abs(planeCoord);
-		fadeDistance = std::clamp(std::max(lodHeight, camera->GetOrbitDistance()) * 25.0f * settings.gridFadeScale, 10.0f, std::max(camera->farPlane, 30.0f));
+		const float effectiveFar = std::max({ camera->farPlane, camera->GetOrbitDistance() * 4.0f, 30.0f });
+		fadeDistance = std::clamp(std::max(lodHeight, camera->GetOrbitDistance()) * 25.0f * settings.gridFadeScale, 10.0f, effectiveFar);
 	}
 
 	const glm::mat4 viewProjection = projection * view;

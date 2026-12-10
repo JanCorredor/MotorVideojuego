@@ -271,7 +271,7 @@ bool ModuleUI::Update(float dt)
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_O, false))
 		{
-			openLoadScenePopup = true;
+			RequestOpenLoadSceneModal();
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
 		{
@@ -279,11 +279,7 @@ bool ModuleUI::Update(float dt)
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_N, false))
 		{
-			if (scene)
-			{
-				scene->RequestNewScene();
-				saveSceneFileNameBuffer[0] = '\0';
-			}
+			RequestNewSceneWithGuard();
 		}
 		else if (ImGui::IsKeyPressed(ImGuiKey_P, false))
 		{
@@ -332,7 +328,7 @@ bool ModuleUI::Update(float dt)
 		}
 	}
 
-	return ret;
+	return ret && !exitConfirmed;
 }
 
 bool ModuleUI::DrawMainMenuBar()
@@ -351,11 +347,7 @@ bool ModuleUI::DrawMainMenuBar()
 
 			if (ImGui::MenuItem("New Scene", "Ctrl+N"))
 			{
-				if (scene)
-				{
-					scene->RequestNewScene();
-					saveSceneFileNameBuffer[0] = '\0';
-				}
+				RequestNewSceneWithGuard();
 			}
 
 			ImGui::Separator();
@@ -383,11 +375,7 @@ bool ModuleUI::DrawMainMenuBar()
 
 			if (ImGui::MenuItem("Load Scene...", "Ctrl+O"))
 			{
-				if (scene && !scene->GetCurrentScenePath().empty())
-				{
-					strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), scene->GetCurrentScenePath().c_str(), _TRUNCATE);
-				}
-				openLoadScenePopup = true;
+				RequestOpenLoadSceneModal();
 			}
 
 			if (ImGui::BeginMenu("Load Saved Scene"))
@@ -406,10 +394,7 @@ bool ModuleUI::DrawMainMenuBar()
 						bool isCurrent = (scene && scene->GetCurrentScenePath() == savedScenes[i]);
 						if (ImGui::MenuItem(label.c_str(), nullptr, isCurrent))
 						{
-							if (scene)
-							{
-								scene->RequestLoadScene(savedScenes[i]);
-							}
+							RequestLoadSceneWithGuard(savedScenes[i]);
 						}
 					}
 				}
@@ -432,7 +417,7 @@ bool ModuleUI::DrawMainMenuBar()
 			if (ImGui::MenuItem("Exit", "Alt+F4"))
 			{
 				LOG("[UI] Solicitud de salida desde el menú File -> Exit");
-				continueRunning = false;
+				RequestExitWithGuard();
 			}
 			ImGui::EndMenu();
 		}
@@ -970,6 +955,110 @@ void ModuleUI::TriggerSaveSceneAs()
 	openSaveSceneAsPopup = true;
 }
 
+void ModuleUI::ClearPendingSceneAction()
+{
+	pendingSceneAction = PendingSceneAction::None;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+}
+
+void ModuleUI::ExecutePendingSceneAction()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const PendingSceneAction action = pendingSceneAction;
+	const std::string targetPath = pendingActionScenePath;
+	ClearPendingSceneAction();
+
+	switch (action)
+	{
+	case PendingSceneAction::NewScene:
+		if (scene)
+		{
+			scene->RequestNewScene();
+			saveSceneFileNameBuffer[0] = '\0';
+		}
+		break;
+	case PendingSceneAction::OpenLoadModal:
+		if (scene && !scene->GetCurrentScenePath().empty())
+		{
+			strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), scene->GetCurrentScenePath().c_str(), _TRUNCATE);
+		}
+		openLoadScenePopup = true;
+		break;
+	case PendingSceneAction::LoadPath:
+		if (scene && !targetPath.empty())
+		{
+			scene->RequestLoadScene(targetPath);
+		}
+		break;
+	case PendingSceneAction::ExitApp:
+		exitConfirmed = true;
+		break;
+	case PendingSceneAction::None:
+	default:
+		break;
+	}
+}
+
+void ModuleUI::RequestNewSceneWithGuard()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::NewScene;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
+void ModuleUI::RequestOpenLoadSceneModal()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene && !scene->GetCurrentScenePath().empty())
+	{
+		strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), scene->GetCurrentScenePath().c_str(), _TRUNCATE);
+	}
+	openLoadScenePopup = true;
+}
+
+void ModuleUI::RequestLoadSceneWithGuard(const std::string& scenePath)
+{
+	if (scenePath.empty()) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::LoadPath;
+	pendingActionScenePath = scenePath;
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
+void ModuleUI::RequestExitWithGuard()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::ExitApp;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
 void ModuleUI::DrawSceneFileModals()
 {
 #ifdef _DEBUG
@@ -977,6 +1066,13 @@ void ModuleUI::DrawSceneFileModals()
 #endif
 
 	Scene* scene = Engine::GetInstance().scene.get();
+	const ImVec2 mainCenter = ImGui::GetMainViewport()->GetCenter();
+
+	if (openUnsavedChangesPopup)
+	{
+		ImGui::OpenPopup("Unsaved Changes");
+		openUnsavedChangesPopup = false;
+	}
 
 	if (openSaveSceneAsPopup)
 	{
@@ -991,8 +1087,56 @@ void ModuleUI::DrawSceneFileModals()
 	}
 
 	// =========================================================================
+	// MODAL: CAMBIOS SIN GUARDAR
+	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (ImGui::BeginPopupModal("Unsaved Changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	{
+		const std::string sceneName = scene ? scene->GetSceneDisplayName() : std::string("Untitled");
+		ImGui::TextWrapped("La escena '%s' tiene cambios sin guardar.\n¿Quieres guardarlos antes de continuar?", sceneName.c_str());
+		ImGui::Spacing();
+		ImGui::Separator();
+		ImGui::Spacing();
+
+		if (ImGui::Button("Guardar (Save)", ImVec2(145, 0)))
+		{
+			if (scene && scene->HasSavedScenePath())
+			{
+				if (scene->Save(scene->GetCurrentScenePath()))
+				{
+					ImGui::CloseCurrentPopup();
+					ExecutePendingSceneAction();
+				}
+			}
+			else
+			{
+				executePendingAfterSaveAs = true;
+				ImGui::CloseCurrentPopup();
+				TriggerSaveSceneAs();
+			}
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("No guardar (Don't Save)", ImVec2(175, 0)))
+		{
+			ImGui::CloseCurrentPopup();
+			ExecutePendingSceneAction();
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("Cancelar", ImVec2(110, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+		{
+			ClearPendingSceneAction();
+			ImGui::CloseCurrentPopup();
+		}
+
+		ImGui::EndPopup();
+	}
+
+	// =========================================================================
 	// MODAL: GUARDAR ESCENA COMO
 	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(480, 350), ImGuiCond_FirstUseEver);
 	if (ImGui::BeginPopupModal("Save Scene As", nullptr, ImGuiWindowFlags_None))
 	{
@@ -1063,15 +1207,19 @@ void ModuleUI::DrawSceneFileModals()
 				}
 			}
 
+			// Normaliza extensión en minúsculas (.SCENE -> .scene) sin añadir otra si ya es válida
 			std::filesystem::path p(rawName);
 			const std::string ext = FileSystem::ToLower(p.extension().string());
-
-			if (ext != ".scene" && ext != ".json")
+			if (ext == ".scene" || ext == ".json")
 			{
-				rawName += ".scene";
+				p.replace_extension(ext);
+			}
+			else
+			{
+				p += ".scene";
 			}
 
-			std::string fullPath = scenesDir + "/" + std::filesystem::path(rawName).filename().string();
+			std::string fullPath = scenesDir + "/" + p.filename().string();
 
 			std::error_code ec;
 			if (std::filesystem::exists(fullPath, ec))
@@ -1081,25 +1229,37 @@ void ModuleUI::DrawSceneFileModals()
 			}
 			else
 			{
+				bool savedOk = false;
 				if (scene)
 				{
-					scene->Save(fullPath);
+					savedOk = scene->Save(fullPath);
 				}
 				ImGui::CloseCurrentPopup();
+				if (savedOk && executePendingAfterSaveAs)
+				{
+					ExecutePendingSceneAction();
+				}
+				else if (executePendingAfterSaveAs)
+				{
+					ClearPendingSceneAction();
+				}
 			}
 		}
 
 		ImGui::SameLine();
 		if (ImGui::Button("Cancelar", ImVec2(120, 0)))
 		{
+			if (executePendingAfterSaveAs)
+			{
+				ClearPendingSceneAction();
+			}
 			ImGui::CloseCurrentPopup();
 		}
 
 		// Sub-modal de confirmación al intentar sobrescribir una escena existente
 		bool closeSaveAsModal = false;
-		// Centrada sobre el diálogo de guardar: si no, con varias ventanas puede abrirse fuera del motor
-		const ImVec2 saveAsCenter(ImGui::GetWindowPos().x + ImGui::GetWindowSize().x * 0.5f, ImGui::GetWindowPos().y + ImGui::GetWindowSize().y * 0.5f);
-		ImGui::SetNextWindowPos(saveAsCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		// Centrada en el viewport principal para que con multi-viewport nunca aparezca fuera del motor
+		ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 		if (ImGui::BeginPopupModal("Confirm Overwrite", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 		{
 			std::filesystem::path overwriteFile(pendingOverwriteScenePath);
@@ -1113,13 +1273,22 @@ void ModuleUI::DrawSceneFileModals()
 			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.90f, 0.30f, 0.30f, 1.0f));
 			if (ImGui::Button("Sobrescribir (Overwrite)", ImVec2(175, 0)))
 			{
+				bool savedOk = false;
 				if (scene && !pendingOverwriteScenePath.empty())
 				{
-					scene->Save(pendingOverwriteScenePath);
+					savedOk = scene->Save(pendingOverwriteScenePath);
 				}
 				pendingOverwriteScenePath.clear();
 				ImGui::CloseCurrentPopup();
 				closeSaveAsModal = true;
+				if (savedOk && executePendingAfterSaveAs)
+				{
+					ExecutePendingSceneAction();
+				}
+				else if (executePendingAfterSaveAs)
+				{
+					ClearPendingSceneAction();
+				}
 			}
 			ImGui::PopStyleColor(2);
 
@@ -1144,6 +1313,7 @@ void ModuleUI::DrawSceneFileModals()
 	// =========================================================================
 	// MODAL: CARGAR ESCENA
 	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(500, 360), ImGuiCond_FirstUseEver);
 	if (ImGui::BeginPopupModal("Load Scene", nullptr, ImGuiWindowFlags_None))
 	{
@@ -1190,13 +1360,10 @@ void ModuleUI::DrawSceneFileModals()
 
 		if ((ImGui::Button("Cargar (Load)", ImVec2(140, 0)) || enterPressed || doubleClickLoad) && loadSceneFilePathBuffer[0] != '\0')
 		{
-			if (scene)
-			{
-				std::string projectScene = FileSystem::EnsureAssetInProject(loadSceneFilePathBuffer, "Scenes");
-				std::string resolved = FileSystem::ResolveExistingPath(projectScene);
-				scene->RequestLoadScene(resolved);
-			}
+			std::string projectScene = FileSystem::EnsureAssetInProject(loadSceneFilePathBuffer, "Scenes");
+			std::string resolved = FileSystem::ResolveExistingPath(projectScene);
 			ImGui::CloseCurrentPopup();
+			RequestLoadSceneWithGuard(resolved);
 		}
 
 		ImGui::SameLine();

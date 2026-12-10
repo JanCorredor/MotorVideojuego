@@ -264,8 +264,8 @@ void CameraComponent::Update(float dt)
         break;
     case NavMode::Pan:
     {
-        // Más rápido cuanto más lejos del pivote; Shift x2
-        const float panSpeed = 0.015f * std::max(1.0f, distance * 0.25f) * (shift ? 2.0f : 1.0f);
+        // Más rápido cuanto más lejos del pivote; Shift multiplica el desplazamiento
+        const float panSpeed = 0.015f * std::max(1.0f, distance * 0.25f) * (shift ? 2.5f : 1.0f);
         pivot -= right * (mouseDelta.x * panSpeed);
         pivot += up * (mouseDelta.y * panSpeed);
         break;
@@ -376,13 +376,20 @@ glm::mat4 CameraComponent::GetProjectionMatrix(float aspectRatio) const
         if (IsEditorCamera())
         {
             // Mismo alto visible que la perspectiva a la distancia del pivote (al alternar, el encuadre casi no cambia).
-            // Los planos van por delante y por detrás de la cámara: nada se recorta al acercarse
+            // Los planos acompañan al zoom para que ni la escena ni la rejilla lateral se corten al alejarse mucho
             const float halfHeight = std::max(GetHalfHeightAtPivot(), 0.001f);
             const float halfWidth = halfHeight * safeAspect;
-            return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -safeFar, safeFar);
+            const float editorFar = std::max(safeFar, distance * 4.0f);
+            return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -editorFar, editorFar);
         }
         const float halfHeight = std::max(orthoSize, 0.001f);
         return glm::ortho(-halfHeight * safeAspect, halfHeight * safeAspect, -halfHeight, halfHeight, safeNear, safeFar);
+    }
+    if (IsEditorCamera())
+    {
+        const float editorFar = std::max(safeFar, distance * 4.0f);
+        const float editorNear = std::max(safeNear, editorFar * 1e-5f);
+        return glm::perspective(glm::radians(std::clamp(fov, 1.0f, 179.0f)), safeAspect, editorNear, editorFar);
     }
     return glm::perspective(glm::radians(std::clamp(fov, 1.0f, 179.0f)), safeAspect, safeNear, safeFar);
 }
@@ -439,6 +446,26 @@ void CameraComponent::FrameBounds(const AABB& bounds)
     const float radius = std::max(glm::length(bounds.GetSize()) * 0.5f, 0.05f);
     const float halfFov = glm::radians(std::clamp(fov, 1.0f, 179.0f)) * 0.5f;
     AnimateTo(bounds.GetCenter(), radius / std::sin(halfFov), yaw, pitch);
+}
+
+void CameraComponent::FrameBoundsInstant(const AABB& bounds, float viewYaw, float viewPitch)
+{
+    if (!bounds.IsValid())
+    {
+        ResetCamera();
+        return;
+    }
+
+    const float radius = std::max(glm::length(bounds.GetSize()) * 0.5f, 0.5f);
+    const float halfFov = glm::radians(std::clamp(fov, 1.0f, 179.0f)) * 0.5f;
+    orthographic = false;
+    pivot = bounds.GetCenter();
+    distance = std::clamp((radius / std::sin(halfFov)) * 0.85f, MIN_DISTANCE, MAX_DISTANCE);
+    yaw = viewYaw;
+    pitch = std::clamp(viewPitch, -PITCH_LIMIT, PITCH_LIMIT);
+    animating = false;
+    UpdateCameraVectors();
+    SyncTransform();
 }
 
 void CameraComponent::AnimateTo(const glm::vec3& newPivot, float newDistance, float newYaw, float newPitch)

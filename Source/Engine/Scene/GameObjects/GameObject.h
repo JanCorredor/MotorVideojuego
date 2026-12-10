@@ -2,6 +2,7 @@
 
 #include "../../../Utils/UUID.h"
 #include "./Components/Component.h"
+#include "../../ResourceManagement/Resource.h"
 #include <glm/glm.hpp>
 #include <vector>
 #include <string>
@@ -44,6 +45,8 @@ public:
 
 	// Eliminar componente por tipo (Transform no se puede eliminar)
 	bool RemoveComponent(ComponentType type);
+	UID GetLastMeshUID() const { return lastMeshUID; }
+	UID GetLastTextureUID() const { return lastTextureUID; }
 
 	Component* GetComponentByType(ComponentType type);
 	const Component* GetComponentByType(ComponentType type) const;
@@ -129,6 +132,8 @@ private:
 
 	GameObject* parent = nullptr;
 	std::vector<GameObject*> children;
+	UID lastMeshUID = INVALID_UID;
+	UID lastTextureUID = INVALID_UID;
 };
 
 // Especializaciones del Helper para resolver tipos en tiempo de compilación

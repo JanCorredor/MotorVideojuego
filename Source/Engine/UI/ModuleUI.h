@@ -37,6 +37,13 @@ public:
 
 	void ResetLayout() { resetLayout = true; }
 
+	// Transiciones de escena protegidas: si hay cambios sin guardar (*), pregunta antes de descartar
+	void RequestNewSceneWithGuard();
+	void RequestOpenLoadSceneModal();
+	void RequestLoadSceneWithGuard(const std::string& scenePath);
+	void RequestExitWithGuard();
+	bool IsExitConfirmed() const { return exitConfirmed; }
+
 private:
 	void RenderUI();
 	bool DrawMainMenuBar();
@@ -169,9 +176,18 @@ private:
 	std::vector<uint64_t> marqueeBaseSelection;
 	std::string layoutIniPath; // ImGui guarda un puntero: debe vivir mientras exista el contexto
 
-	// Estado de modales de serialización de escena (Save As / Load)
+	// Estado de modales de serialización de escena (Save As / Load / Unsaved Changes)
+	enum class PendingSceneAction { None, NewScene, OpenLoadModal, LoadPath, ExitApp };
+	void ExecutePendingSceneAction();
+	void ClearPendingSceneAction();
+
 	bool openSaveSceneAsPopup = false;
 	bool openLoadScenePopup = false;
+	bool openUnsavedChangesPopup = false;
+	PendingSceneAction pendingSceneAction = PendingSceneAction::None;
+	std::string pendingActionScenePath;
+	bool executePendingAfterSaveAs = false;
+	bool exitConfirmed = false;
 	char saveSceneFileNameBuffer[256] = "";
 	char loadSceneFilePathBuffer[512] = "";
 	std::string pendingOverwriteScenePath;
