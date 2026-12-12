@@ -17,7 +17,7 @@ namespace
 {
 	constexpr const char* IMPORT_CACHE_PATH = "Library/ImportCache.json";
 	// Subirla obliga a reimportar todo una vez (cuando cambia lo que generan los importadores)
-	constexpr int IMPORT_CACHE_VERSION = 2;
+	constexpr int IMPORT_CACHE_VERSION = 3;
 	constexpr int META_VERSION = 1;
 }
 

@@ -80,6 +80,7 @@ public:
 
 	// Eventos de ventana
 	bool GetWindowEvent(EventWindow ev);
+	void ClearWindowEvent(EventWindow ev) { if (ev >= 0 && ev < WE_COUNT) windowEvents[ev] = false; }
 
 	// Ratón
 	KeyState GetMouseButton(int id) const;

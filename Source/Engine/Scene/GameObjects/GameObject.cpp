@@ -26,7 +26,9 @@ GameObject::GameObject(const std::string& name, GameUUID id) : uuid(id), name(na
 }
 
 GameObject::GameObject(const GameObject& other)
-    : uuid(GameUUID()), name(other.name), active(other.active), isStatic(other.isStatic), componentOrder(other.componentOrder), parent(nullptr)
+    : uuid(GameUUID()), name(other.name), active(other.active), isStatic(other.isStatic),
+      componentOrder(other.componentOrder), parent(nullptr),
+      lastMeshUID(other.lastMeshUID), lastTextureUID(other.lastTextureUID)
 {
     for (const std::unique_ptr<Component>& comp : other.components)
     {
@@ -50,6 +52,8 @@ GameObject& GameObject::operator=(const GameObject& other)
     active = other.active;
     isStatic = other.isStatic;
     componentOrder = other.componentOrder;
+    lastMeshUID = other.lastMeshUID;
+    lastTextureUID = other.lastTextureUID;
     for (size_t i = 0; i < COMPONENT_COUNT; ++i)
     {
         if (other.components[i])
@@ -247,6 +251,17 @@ bool GameObject::RemoveComponent(ComponentType type)
     if (!components[type])
     {
         return false;
+    }
+
+    if (type == COMPONENT_MESH)
+    {
+        const UID uid = static_cast<const MeshComponent*>(components[type].get())->GetMeshUID();
+        if (uid != INVALID_UID) lastMeshUID = uid;
+    }
+    else if (type == COMPONENT_MATERIAL)
+    {
+        const UID uid = static_cast<const MaterialComponent*>(components[type].get())->GetTextureUID();
+        if (uid != INVALID_UID) lastTextureUID = uid;
     }
 
     components[type].reset();

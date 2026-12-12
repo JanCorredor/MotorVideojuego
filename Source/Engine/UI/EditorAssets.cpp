@@ -364,7 +364,7 @@ void ModuleUI::OpenAsset(const std::string& path, bool isDirectory)
 	}
 	else if (ResourceManager::IsSceneFile(path))
 	{
-		scene->RequestLoadScene(path);
+		RequestLoadSceneWithGuard(path);
 	}
 }
 
@@ -1089,6 +1089,7 @@ void ModuleUI::DrawAssetsPopups()
 		ImGui::OpenPopup("Delete Asset?");
 		openDeletePopup = false;
 	}
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	if (ImGui::BeginPopupModal("Delete Asset?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 	{
 		if (pendingDeletePaths.size() > 1) ImGui::Text("%zu assets seleccionados", pendingDeletePaths.size());
@@ -1119,6 +1120,7 @@ void ModuleUI::DrawAssetsPopups()
 		openNewFolderPopup = false;
 		strncpy_s(newFolderName, sizeof(newFolderName), "New Folder", _TRUNCATE); // no se arrastra el nombre anterior
 	}
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	if (ImGui::BeginPopupModal("New Folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 	{
 		ImGui::Text("Inside: %s", assetsCurrentFolder.c_str());
@@ -1327,7 +1329,7 @@ void ModuleUI::DrawAssetInspector()
 	else if (ResourceManager::IsSceneFile(path))
 	{
 		ImGui::TextDisabled("Engine scene (.scene, JSON)");
-		if (scene && ImGui::Button("Open Scene", ImVec2(-FLT_MIN, 0))) scene->RequestLoadScene(path);
+		if (scene && ImGui::Button("Open Scene", ImVec2(-FLT_MIN, 0))) RequestLoadSceneWithGuard(path);
 	}
 	else
 	{

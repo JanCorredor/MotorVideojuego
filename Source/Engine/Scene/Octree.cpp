@@ -54,8 +54,30 @@ void Octree::Insert(const Entry& entry)
 				return;
 			}
 
-			// Hoja llena: cada hijo recibe como mucho maxObjects, así que no hace falta volver a dividir
+			// Hoja llena: solo merece la pena dividirla si al menos uno de los objetos cabe entero en un hijo
+			const int prevDepthReached = depthReached;
 			Subdivide(*node);
+			bool anyFitsInChild = (FindContainingChild(*node, entry.box) >= 0);
+			if (!anyFitsInChild)
+			{
+				for (const Entry& old : node->entries)
+				{
+					if (FindContainingChild(*node, old.box) >= 0)
+					{
+						anyFitsInChild = true;
+						break;
+					}
+				}
+			}
+			if (!anyFitsInChild)
+			{
+				for (std::unique_ptr<Node>& child : node->children) child.reset();
+				nodeCount -= 8;
+				depthReached = prevDepthReached;
+				node->entries.push_back(entry);
+				return;
+			}
+
 			std::vector<Entry> previous;
 			previous.swap(node->entries);
 			for (const Entry& old : previous)

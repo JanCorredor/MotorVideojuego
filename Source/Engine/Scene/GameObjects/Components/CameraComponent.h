@@ -45,6 +45,7 @@ public:
 
     void FocusOnObject(GameObject* target); // encuadra (animado) el objeto y sus hijos
     void FrameBounds(const AABB& bounds);   // encuadra (animado) una caja
+    void FrameBoundsInstant(const AABB& bounds, float viewYaw = -135.0f, float viewPitch = -30.0f); // encuadre inmediato al abrir escena
     void FrameSelection();                  // encuadra la selección con sus hijos (tecla F, doble clic)
     void ResetCamera();
     void AlignViewToAxis(const glm::vec3& axisSide); // la cámara pasa (animada) a ese lado del pivote

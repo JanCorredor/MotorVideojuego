@@ -2,6 +2,7 @@
 #include "../ResourceManager.h"
 #include "../../Engine.h"
 #include "../../Scene/Scene.h"
+#include "../../UI/ModuleUI.h"
 #include "../../Scene/GameObjects/GameObject.h"
 #include "../../Scene/GameObjects/Components/MaterialComponent.h"
 #include "../../Scene/GameObjects/Components/MeshComponent.h"
@@ -45,8 +46,9 @@ bool ImporterManager::HandleDroppedFile(const std::string& diskPathUtf8, GameObj
 
 	if (ResourceManager::IsSceneFile(assetPath))
 	{
-		// Se suelta durante Scene::Update: la carga se hace al principio del siguiente frame
-		scene->RequestLoadScene(assetPath);
+		// Se suelta durante Scene::Update: si hay cambios sin guardar se pide confirmación
+		if (ModuleUI* ui = Engine::GetInstance().ui.get()) ui->RequestLoadSceneWithGuard(assetPath);
+		else scene->RequestLoadScene(assetPath);
 		return true;
 	}
 
