@@ -9,16 +9,18 @@ Window::Window() : Module()
 	name = "window";
 }
 
-// Destructor
 Window::~Window()
 {
 }
 
-// Called before render is available
 bool Window::Awake()
 {
 	LOG("[SDL3] Inicializando subsistema de video...");
 	
+	// Icono de la ventana y la barra de tareas: el recurso 1 del ejecutable, el mismo .ico generado desde BrandLogo
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, "1");
+
 	if (SDL_Init(SDL_INIT_VIDEO) != true)
 	{
 		LOG_ERROR("[SDL3] No se pudo inicializar SDL_VIDEO: %s", SDL_GetError());
@@ -29,7 +31,7 @@ bool Window::Awake()
 	LOG("[SDL3] Inicializado correctamente (Versión SDL: %d.%d.%d)",
 		SDL_VERSIONNUM_MAJOR(sdlVersion), SDL_VERSIONNUM_MINOR(sdlVersion), SDL_VERSIONNUM_MICRO(sdlVersion));
 
-	// Open GL Config
+	// Contexto OpenGL 4.6 Core con doble búfer, profundidad de 24 bits y stencil de 8
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -40,7 +42,6 @@ bool Window::Awake()
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
 
-	// Create window
 	Uint32 flags = SDL_WINDOW_OPENGL;
 
 #ifdef WINDOW_FULLSCREEN
@@ -49,7 +50,8 @@ bool Window::Awake()
 
 	flags |= SDL_WINDOW_RESIZABLE;
 
-	window = SDL_CreateWindow(title.c_str(), windowWidth, windowHeight, flags);
+	lastAppliedWindowTitle = title + sceneTitleSuffix;
+	window = SDL_CreateWindow(lastAppliedWindowTitle.c_str(), windowWidth, windowHeight, flags);
 
 	if (window == NULL)
 	{
@@ -65,7 +67,6 @@ bool Window::Awake()
 	SDL_RaiseWindow(window);
 	RefreshSize();
 
-	// Open GL context
 	glContext = SDL_GL_CreateContext(window);
 
 	if (glContext == nullptr)
@@ -82,7 +83,7 @@ bool Window::Awake()
 	LOG("[OpenGL] Contexto OpenGL 4.6 Core Profile creado exitosamente.");
 	SDL_GL_SetSwapInterval(1);
 
-	// Start GLAD (Load OpenGL Functions with GLAD)
+	// GLAD carga los punteros a las funciones de OpenGL
 	LOG("[GLAD] Cargando punteros de funciones OpenGL...");
 	if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)))
 	{
@@ -105,12 +106,10 @@ bool Window::Awake()
 	return true;
 }
 
-// Called before quitting
 bool Window::CleanUp()
 {
 	LOG("Destroying SDL window and quitting all SDL systems");
-	
-	// Destroy Open GL COntext
+
 	if (glContext != nullptr)
 	{
 		SDL_GL_DestroyContext(glContext);
@@ -118,25 +117,35 @@ bool Window::CleanUp()
 	}
 
 
-	// Destroy window
 	if (window != nullptr)
 	{
 		SDL_DestroyWindow(window);
 		window = nullptr;
 	}
 
-	// Quit SDL subsystems
 	SDL_Quit();
 	return true;
 }
 
-// Set new window title
 void Window::SetTitle(const std::string& newTitle)
 {
 	title = newTitle;
-	if (window != nullptr)
+	std::string fullTitle = title + sceneTitleSuffix;
+	if (window != nullptr && fullTitle != lastAppliedWindowTitle)
 	{
-		SDL_SetWindowTitle(window, title.c_str());
+		lastAppliedWindowTitle = fullTitle;
+		SDL_SetWindowTitle(window, lastAppliedWindowTitle.c_str());
+	}
+}
+
+void Window::SetSceneTitleInfo(const std::string& suffix)
+{
+	sceneTitleSuffix = suffix;
+	std::string fullTitle = title + sceneTitleSuffix;
+	if (window != nullptr && fullTitle != lastAppliedWindowTitle)
+	{
+		lastAppliedWindowTitle = fullTitle;
+		SDL_SetWindowTitle(window, lastAppliedWindowTitle.c_str());
 	}
 }
 
@@ -223,7 +232,7 @@ void Window::SetFullscreen(bool enabled)
 {
 	if (window == nullptr) return;
 
-	// Save mouse Position
+	// Posición relativa del ratón, para dejarlo en el mismo sitio tras el cambio
 	float mouseX, mouseY;
 	SDL_GetMouseState(&mouseX, &mouseY);
 
@@ -237,6 +246,5 @@ void Window::SetFullscreen(bool enabled)
 	// Tamaño real tras el cambio de modo
 	RefreshSize();
 
-	// Reposition the cursor in the same relative position
 	SDL_WarpMouseInWindow(window, relX * windowWidth, relY * windowHeight);
 }

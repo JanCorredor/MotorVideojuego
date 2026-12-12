@@ -16,6 +16,9 @@ public:
 
 	std::unique_ptr<Component> Clone(GameObject* newOwner) const override;
 
+	void Save(nlohmann::json& out) const override;
+	void Load(const nlohmann::json& in) override;
+
 	// Los setters solo invalidan la matriz si el valor cambia realmente
 	void SetPosition(const glm::vec3& pos) { if (pos != position) { position = pos; MarkDirty(); } }
 	void SetRotation(const glm::vec3& rot) { if (rot != rotation) { rotation = rot; MarkDirty(); } }
@@ -24,6 +27,10 @@ public:
 	const glm::vec3& GetPosition() const { return position; }
 	const glm::vec3& GetRotation() const { return rotation; } // grados (Euler XYZ)
 	const glm::vec3& GetScale() const { return scale; }
+
+	// Matriz local (T * Rx * Ry * Rz * S) -> posición, rotación (grados) y escala. Conserva el signo de la escala
+	// actual (espejo). false si la matriz tiene un eje nulo o valores no finitos
+	bool DecomposeLocalMatrix(const glm::mat4& localMatrix, glm::vec3& outPosition, glm::vec3& outRotation, glm::vec3& outScale) const;
 
 	// Matriz local cacheada: solo se recalcula cuando cambia posición/rotación/escala
 	const glm::mat4& GetLocalModelMatrix() const
@@ -45,10 +52,13 @@ public:
 	const glm::mat4& GetWorldMatrix() const;
 
 	// Invalida la matriz local y la global (este nodo y todos sus descendientes)
-	void MarkDirty() { dirty = true; InvalidateWorld(); }
+	void MarkDirty() { dirty = true; InvalidateWorld(); NotifyOwnerModified(); }
 
 	// Invalida solo la matriz global de este nodo y sus descendientes 
 	void InvalidateWorld();
+
+	bool IsWorldDirty() const { return worldDirty; }
+	void SetWorldDirty() { worldDirty = true; }
 
 private:
 	glm::vec3 position;

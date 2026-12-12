@@ -1,9 +1,11 @@
+#include "Scene.h"
+
 #include "../Engine.h"
+#include "../FileSystem/FileSystem.h"
+#include "../Window/Window.h"
 #include "../Render/Render.h"
-#include "../Render/3DModels/ModelLoader.h"
 #include "../Input/Input.h"
 #include "../../Utils/Log.h"
-#include "Scene.h"
 #include "GameObjects/Components/TransformComponent.h"
 #include "GameObjects/Components/MeshComponent.h"
 #include "GameObjects/Components/MaterialComponent.h"
@@ -11,13 +13,16 @@
 #include "../Render/Primitives/GeometryGenerator.h"
 
 #include "../ResourceManagement/Importers/ImporterManager.h"
-#include "../ResourceManagement/Importers/MeshImporter.h"
-#include "../ResourceManagement/Importers/TextureImporter.h"
+#include "../ResourceManagement/ResourceManager.h"
+#include "../ResourceManagement/ResourceModel.h"
+
+#include "../Geometry/AABB.h"
 
 #include <unordered_set>
 #include <algorithm>
 #include <filesystem>
-#include <functional>
+#include <utility>
+#include <stack>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
@@ -42,8 +47,9 @@ bool Scene::Awake()
 bool Scene::Start()
 {
 	LOG("[Scene] Configurando escena por defecto...");
+	isLoadingOrInitializing = true;
 
-	// Instance Editor Camera
+	// Cámara del editor (fuera de la jerarquía de la escena)
 	editorCameraObj = std::make_unique<GameObject>("EditorCamera");
 	auto camTrans = std::make_unique<TransformComponent>(editorCameraObj.get());
 	camTrans->SetPosition(glm::vec4(0.0f, 1.0f, 5.0f, 1.0f));
@@ -51,11 +57,17 @@ bool Scene::Start()
 
 	auto camComp = std::make_unique<CameraComponent>(editorCameraObj.get());
 	editorCameraObj->AddComponent(std::move(camComp));
-
-	mainCameraPtr = editorCameraObj.get();
 	LOG("[Scene] Instanciada 'EditorCamera' interna en posición (0.0, 1.0, 5.0)");
 
-	// Instance Game Camera (Main Camera para la ventana Game)
+	// Por requisito de entrega, al arrancar el motor se abre automáticamente la escena de la ciudad si existe
+	constexpr const char* STARTUP_SCENE_PATH = "Assets/Scenes/Street.scene";
+	if (FileSystem::Exists(STARTUP_SCENE_PATH) && Load(STARTUP_SCENE_PATH))
+	{
+		LOG("[Scene] Escena inicial '%s' cargada automáticamente (%zu entidades registradas)", STARTUP_SCENE_PATH, sceneEntities.size());
+		return true;
+	}
+
+	// Respaldo: escena vacía con Main Camera si no existe Street.scene
 	auto gameCamObj = std::make_unique<GameObject>("Main Camera");
 	auto gameCamTrans = std::make_unique<TransformComponent>(gameCamObj.get());
 	gameCamTrans->SetPosition(glm::vec3(0.0f, 2.0f, 7.0f));
@@ -65,82 +77,18 @@ bool Scene::Start()
 	auto gameCamComp = std::make_unique<CameraComponent>(gameCamObj.get());
 	gameCamObj->AddComponent(std::move(gameCamComp));
 
-	gameCameraPtr = gameCamObj.get();
-	sceneRoot.AddChild(gameCamObj.get());
-	sceneEntities.push_back(std::move(gameCamObj));
+	gameCameraPtr = Register(std::move(gameCamObj), &sceneRoot);
 	LOG("[Scene] Instanciada 'Main Camera' para la vista Game");
 
-	// Create Cube
-	auto cubeObj = std::make_unique<GameObject>("Cube");
-	auto cubeTrans = std::make_unique<TransformComponent>(cubeObj.get());
-	cubeTrans->SetPosition(glm::vec3(-2.0f, 0.0f, 0.0f));
-	cubeObj->AddComponent(std::move(cubeTrans));
-
-	auto cubeMesh = std::make_unique<MeshComponent>(cubeObj.get(), GeometryGenerator::CreateCube(1.0f));
-	cubeObj->AddComponent(std::move(cubeMesh));
-
-	auto cubeMat = std::make_unique<MaterialComponent>(cubeObj.get());
-	cubeMat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
-	cubeMat->SetTexture("../Assets/water.jpg");
-	cubeMat->SetUseTexture(true);
-	cubeObj->AddComponent(std::move(cubeMat));
-
-	// Create Sphere
-	auto sphereObj = std::make_unique<GameObject>("Sphere");
-	auto sphereTrans = std::make_unique<TransformComponent>(sphereObj.get());
-	sphereTrans->SetPosition(glm::vec3(2.0f, 0.0f, 0.0f));
-	sphereObj->AddComponent(std::move(sphereTrans));
-
-	auto sphereMesh = std::make_unique<MeshComponent>(sphereObj.get(), GeometryGenerator::CreateSphere(0.5f, 20, 20));
-	sphereObj->AddComponent(std::move(sphereMesh));
-
-	auto sphereMat = std::make_unique<MaterialComponent>(sphereObj.get());
-	sphereMat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
-	sphereMat->SetTexture("../Assets/lava.jpg");
-	sphereMat->SetUseTexture(true);
-	sphereObj->AddComponent(std::move(sphereMat));
-
-	cubeObj->AddChild(sphereObj.get());
-	sceneEntities.push_back(std::move(sphereObj));
 
 
-	sceneRoot.AddChild(cubeObj.get());
-	sceneEntities.push_back(std::move(cubeObj));
-	LOG("[Scene] Instanciado 'Cube' con geometría procedural de cubo");
+	RebuildSpacePartitioning();
+	SetSelected(nullptr);
 
-
-	LOG("[Scene] Instanciado 'Sphere' con geometría procedural de esfera y textura");
-
-	// MODELO CASA CON TEXTURA PNG (Soporta múltiples partes)
-	GameObject* bakerHouse = ImportModel("../Assets/BakerHouse.fbx", &sceneRoot);
-	if (bakerHouse)
-	{
-		TextureImporter::ImportAndAssignToGameObject("../Assets/Baker_house.png", bakerHouse);
-		if (TransformComponent* bakerHouseTransform = bakerHouse->GetComponent<TransformComponent>())
-		{
-			bakerHouseTransform->SetPosition(glm::vec3(0.0f, 0.0f, -3.0f));
-		}
-	}
-
-	// MODELO CON TEXTURA TGA 
-	GameObject* candle = ImportModel("../Assets/SM_Candle_Fundida.fbx", &sceneRoot);
-	if (candle)
-	{
-		TextureImporter::ImportAndAssignToGameObject("../Assets/T_Candle_D.tga", candle);
-		if (TransformComponent* candleTransform = candle->GetComponent<TransformComponent>())
-		{
-			candleTransform->SetPosition(glm::vec3(3.0f, 0.0f, 0.0f));
-			candleTransform->SetRotation(glm::vec3(-90.0f, 0.0f, 0.0f));
-			candleTransform->SetScale(glm::vec3(0.05f, 0.05f, 0.05f));
-		}
-	}
-
-	// MODELO SIN TEXTURA
-	GameObject* character = ImportModel("../Assets/HeavyTF2_2018.fbx", &sceneRoot);
-	MaterialComponent* characterMat = character->GetComponent<MaterialComponent>();
-	TransformComponent* characterTransform = character->GetComponent<TransformComponent>();
-	characterTransform->SetPosition(glm::vec3(-3.0f, 0.0f, -2.0f));
-	characterTransform->SetScale(glm::vec3(0.02f, 0.02f, 0.02f));
+	currentScenePath.clear();
+	sceneDirty = false;
+	isLoadingOrInitializing = false;
+	UpdateWindowTitle();
 
 	LOG("[Scene] Escena inicial cargada con éxito (%zu entidades registradas)", sceneEntities.size());
 
@@ -154,6 +102,7 @@ bool Scene::PreUpdate()
 #endif
 
 	ProcessPendingDestructions();
+	ProcessPendingSceneChange();
 	return true;
 }
 
@@ -174,8 +123,14 @@ bool Scene::Update(float dt)
 	{
 		editorCameraObj->Update(dt);
 	}
-	sceneRoot.Update(dt);
+	// Los GameObjects usan el tiempo de juego (0 fuera de Play); la cámara del editor, el real
+	sceneRoot.Update(Engine::GetInstance().GetGameDt());
 	ProcessPendingDestructions();
+
+	if (spacePartitioningDirty)
+	{
+		RebuildSpacePartitioning();
+	}
 	return true;
 }
 
@@ -190,134 +145,75 @@ bool Scene::PostUpdate()
 bool Scene::CleanUp()
 {
 	LOG("[Scene] Limpiando entidades de la escena (%zu entidades)...", sceneEntities.size());
-	pendingDestruction.clear();
-	selected = nullptr;
-	mainCameraPtr = nullptr;
-	gameCameraPtr = nullptr;
+	if (Engine::GetInstance().IsStopped())
+	{
+		SaveEditorState();
+	}
+	playSnapshot.clear();
+	pendingPlayRestore = false;
+	octree.Clear();
+	isLoadingOrInitializing = true;
+	ClearScene();
 	editorCameraObj.reset();
-	sceneEntities.clear();
 	return true;
+}
+
+void Scene::ClearScene()
+{
+	pendingDestruction.clear();
+	selection.clear();
+	selectionSet.clear();
+	selected = nullptr;
+	gameCameraPtr = nullptr;
+
+	// Se desenganchan los hijos de la raíz antes de liberar la memoria
+	while (!sceneRoot.GetChildren().empty())
+	{
+		sceneRoot.RemoveChild(sceneRoot.GetChildren().back());
+	}
+	objectsByUID.clear();
+	sceneEntities.clear();
 }
 
 std::string Scene::MakeUniqueName(const std::string& baseName) const
 {
-	bool exists = false;
-	for (const auto& entity : sceneEntities)
+	// Un conjunto con los nombres usados: una pasada por la escena y no una por candidato
+	std::unordered_set<std::string> usedNames;
+	usedNames.reserve(sceneEntities.size());
+	for (const std::unique_ptr<GameObject>& entity : sceneEntities)
 	{
-		if (entity->GetName() == baseName)
-		{
-			exists = true;
-			break;
-		}
+		usedNames.insert(entity->GetName());
 	}
-	if (!exists) return baseName;
+	if (usedNames.find(baseName) == usedNames.end()) return baseName;
 
-	int index = 1;
-	while (true)
+	for (int index = 1;; ++index)
 	{
 		std::string candidate = baseName + " (" + std::to_string(index) + ")";
-		bool found = false;
-		for (const auto& entity : sceneEntities)
-		{
-			if (entity->GetName() == candidate)
-			{
-				found = true;
-				break;
-			}
-		}
-		if (!found) return candidate;
-		index++;
-	}
-}
-
-bool Scene::OwnsObject(const GameObject* object) const
-{
-	if (!object || object == &sceneRoot) return false;
-
-	// Si está encolado para destrucción, ya no se considera disponible
-	for (const GameObject* pending : pendingDestruction)
-	{
-		if (pending == object) return false;
-	}
-
-	for (const auto& entity : sceneEntities)
-	{
-		if (entity.get() == object) return true;
-	}
-	return false;
-}
-
-void Scene::SetSelected(GameObject* object)
-{
-	if (object == nullptr)
-	{
-		selected = nullptr;
-		return;
-	}
-	if (OwnsObject(object))
-	{
-		selected = object;
-	}
-	else
-	{
-		selected = nullptr;
+		if (usedNames.find(candidate) == usedNames.end()) return candidate;
 	}
 }
 
 GameObject* Scene::Register(std::unique_ptr<GameObject> newObj, GameObject* parent)
 {
 	GameObject* ptr = newObj.get();
-	if (parent != nullptr && (parent == &sceneRoot || OwnsObject(parent)))
+	GameObject* finalParent = (parent != nullptr && (parent == &sceneRoot || OwnsObject(parent))) ? parent : &sceneRoot;
+
+	// Se conserva el transform local: un objeto nuevo o un nodo de modelo queda colocado respecto a su padre
+	ptr->SetParent(finalParent, false);
+
+	const uint64_t uid = (uint64_t)ptr->GetUUID();
+	if (objectsByUID.find(uid) != objectsByUID.end())
 	{
-		parent->AddChild(ptr);
+		LOG_WARNING("[Scene] UID %llu repetido al registrar '%s'", (unsigned long long)uid, ptr->GetName().c_str());
 	}
-	else
-	{
-		sceneRoot.AddChild(ptr);
-	}
+	objectsByUID[uid] = ptr;
 	sceneEntities.push_back(std::move(newObj));
+	spacePartitioningDirty = true;
+	if (!isLoadingOrInitializing)
+	{
+		MarkSceneDirty();
+	}
 	return ptr;
-}
-
-GameObject* Scene::CreateNewGameObject(std::vector<std::unique_ptr<Component>> objComponents, const std::string& name, GameObject* parent)
-{
-	std::string uniqueName = MakeUniqueName(name);
-	auto newObj = std::make_unique<GameObject>(uniqueName);
-
-	std::unordered_set<ComponentType> presentTypes;
-	for (auto& comp : objComponents)
-	{
-		if (comp)
-		{
-			presentTypes.insert(comp->GetType());
-			newObj->AddComponent(std::move(comp));
-		}
-	}
-
-	if (presentTypes.find(COMPONENT_TRANSFORM) == presentTypes.end())
-	{
-		auto newTrans = std::make_unique<TransformComponent>(newObj.get());
-		newTrans->SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-		newObj->AddComponent(std::move(newTrans));
-	}
-
-	if (presentTypes.find(COMPONENT_MESH) == presentTypes.end())
-	{
-		auto newMesh = std::make_unique<MeshComponent>(newObj.get(), GeometryGenerator::CreateCube(1.0f));
-		newObj->AddComponent(std::move(newMesh));
-	}
-
-	if (presentTypes.find(COMPONENT_MATERIAL) == presentTypes.end())
-	{
-		auto cubeMat = std::make_unique<MaterialComponent>(newObj.get());
-		cubeMat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
-		cubeMat->SetUseTexture(false);
-		newObj->AddComponent(std::move(cubeMat));
-	}
-
-	GameObject* registered = Register(std::move(newObj), parent);
-	LOG("[Scene] GameObject '%s' creado (Total entidades: %zu)", uniqueName.c_str(), sceneEntities.size());
-	return registered;
 }
 
 GameObject* Scene::CreateEmptyGameObject(GameObject* parent)
@@ -344,9 +240,8 @@ GameObject* Scene::CreatePrimitive(PrimitiveType type, GameObject* parent)
 	trans->SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
 	newObj->AddComponent(std::move(trans));
 
-	auto prim = GeometryGenerator::Create(type);
-	auto mesh = std::make_unique<MeshComponent>(newObj.get(), std::move(prim));
-	newObj->AddComponent(std::move(mesh));
+	// Las primitivas son mallas internas del ResourceManager: todas las instancias comparten una
+	newObj->AddComponent(std::make_unique<MeshComponent>(newObj.get(), ResourceManager::GetBuiltInMeshUID(type)));
 
 	auto mat = std::make_unique<MaterialComponent>(newObj.get());
 	mat->SetColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
@@ -358,9 +253,90 @@ GameObject* Scene::CreatePrimitive(PrimitiveType type, GameObject* parent)
 	return registered;
 }
 
-GameObject* Scene::ImportModel(const std::string& filePath, GameObject* parent)
+GameObject* Scene::InstantiateModel(UID modelUID, GameObject* parent)
 {
-	return MeshImporter::ImportToScene(filePath, parent);
+	ResourceManager* resources = Engine::GetInstance().resources.get();
+	if (!resources) return nullptr;
+
+	// El modelo solo se pide mientras se instancia; las mallas y texturas las piden los componentes
+	Resource* resource = resources->RequestResource(modelUID);
+	if (resource == nullptr || resource->GetType() != ResourceType::Model || !resource->IsLoaded())
+	{
+		if (resource) resources->ReleaseResource(modelUID);
+		LOG_ERROR("[Scene] El modelo con UID %llu no existe o no se pudo cargar", (unsigned long long)modelUID);
+		return nullptr;
+	}
+
+	const std::vector<ModelNode>& nodes = static_cast<const ResourceModel*>(resource)->GetNodes();
+	std::vector<GameObject*> created(nodes.size(), nullptr);
+
+	for (size_t i = 0; i < nodes.size(); ++i)
+	{
+		const ModelNode& node = nodes[i];
+		auto go = std::make_unique<GameObject>(i == 0 ? MakeUniqueName(node.name) : node.name);
+
+		auto transform = std::make_unique<TransformComponent>(go.get());
+		transform->SetPosition(node.position);
+		transform->SetRotation(node.rotation);
+		transform->SetScale(node.scale);
+		go->AddComponent(std::move(transform));
+
+		if (node.mesh != INVALID_UID)
+		{
+			go->AddComponent(std::make_unique<MeshComponent>(go.get(), node.mesh));
+
+			auto material = std::make_unique<MaterialComponent>(go.get());
+			material->SetColor(node.color);
+			material->SetTexture(node.texture);
+			material->SetUseTexture(node.texture != INVALID_UID);
+			go->AddComponent(std::move(material));
+		}
+
+		if (node.isCamera)
+		{
+			go->AddComponent(std::make_unique<CameraComponent>(go.get()));
+		}
+
+		// Los nodos vienen en preorden: el padre de 'i' ya se ha creado
+		GameObject* nodeParent = (node.parent >= 0 && node.parent < static_cast<int>(i)) ? created[node.parent] : parent;
+		created[i] = Register(std::move(go), nodeParent);
+	}
+
+	GameObject* root = created.empty() ? nullptr : created[0];
+	if (root) LOG("[Scene] Modelo '%s' instanciado (%zu GameObjects)", resource->GetName().c_str(), created.size());
+
+	resources->ReleaseResource(modelUID);
+	spacePartitioningDirty = true;
+	return root;
+}
+
+void Scene::OnResourcesRemoved(const std::vector<UID>& uids)
+{
+	if (uids.empty() || sceneEntities.empty()) return;
+
+	const std::unordered_set<UID> removed(uids.begin(), uids.end());
+	size_t affected = 0;
+	for (const auto& entity : sceneEntities)
+	{
+		if (MeshComponent* mesh = entity->GetComponent<MeshComponent>())
+		{
+			if (mesh->GetMeshUID() != INVALID_UID && removed.count(mesh->GetMeshUID()) > 0)
+			{
+				mesh->MarkMeshMissing();
+				++affected;
+			}
+		}
+		if (MaterialComponent* material = entity->GetComponent<MaterialComponent>())
+		{
+			if (material->GetTextureUID() != INVALID_UID && removed.count(material->GetTextureUID()) > 0)
+			{
+				material->MarkTextureMissing();
+				++affected;
+			}
+		}
+	}
+
+	if (affected > 0) LOG_WARNING("[Scene] %zu componente(s) usaban recursos borrados y se han quedado sin ellos", affected);
 }
 
 void Scene::DestroyGameObject(GameObject* target)
@@ -372,29 +348,31 @@ void Scene::DestroyGameObject(GameObject* target)
 	if (!OwnsObject(target)) return;
 
 	std::vector<GameObject*> toDestroy;
-	std::function<void(GameObject*)> collectPostOrder = [&](GameObject* node)
+	std::stack<GameObject*> stack;
+	stack.push(target);
+
+	while (!stack.empty())
 	{
+		GameObject* node = stack.top();
+		stack.pop();
+		if (!node) continue;
+
+		toDestroy.push_back(node);
 		for (GameObject* child : node->GetChildren())
 		{
-			collectPostOrder(child);
-		}
-		toDestroy.push_back(node);
-	};
-	collectPostOrder(target);
-
-	for (GameObject* obj : toDestroy)
-	{
-		if (selected == obj)
-		{
-			SetSelected(nullptr);
-			break;
+			stack.push(child);
 		}
 	}
+	std::reverse(toDestroy.begin(), toDestroy.end());
 
-	// Si la cámara principal estuviera en el subárbol, desvincularla para no dejar puntero colgante
 	for (GameObject* obj : toDestroy)
 	{
-		if (mainCameraPtr == obj) mainCameraPtr = nullptr;
+		RemoveFromSelection(obj);
+	}
+
+	// Si la cámara de juego estuviera en el subárbol, desvincularla para no dejar puntero colgante
+	for (GameObject* obj : toDestroy)
+	{
 		if (gameCameraPtr == obj) gameCameraPtr = nullptr;
 	}
 
@@ -410,10 +388,15 @@ void Scene::DestroyGameObject(GameObject* target)
 		{
 			pendingDestruction.push_back(obj);
 		}
+
+		// Sale del mapa ya: deja de pertenecer a la escena aunque la memoria se libere en el siguiente frame
+		const auto it = objectsByUID.find((uint64_t)obj->GetUUID());
+		if (it != objectsByUID.end() && it->second == obj) objectsByUID.erase(it);
 	}
 
 	LOG("[Scene] GameObject '%s' y %zu descendiente(s) marcados para eliminación segura",
 		target->GetName().c_str(), toDestroy.size() - 1);
+	MarkSceneDirty();
 }
 
 void Scene::ProcessPendingDestructions()
@@ -443,6 +426,7 @@ void Scene::ProcessPendingDestructions()
 
 	LOG("[Scene] Liberados %zu GameObjects de la memoria de la escena (%zu restantes)",
 		initialCount - sceneEntities.size(), sceneEntities.size());
+	spacePartitioningDirty = true;
 }
 
 GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
@@ -459,42 +443,235 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		targetParent = &sceneRoot;
 	}
 
-	std::function<GameObject*(GameObject*, GameObject*)> duplicateRecursive =
-		[&](GameObject* src, GameObject* parentNode) -> GameObject*
+	struct DuplicateTask
 	{
-		TransformComponent* srcTrans = src->GetComponent<TransformComponent>();
-		glm::vec3 localPos = srcTrans ? srcTrans->GetPosition() : glm::vec3(0.0f);
-		glm::vec3 localRot = srcTrans ? srcTrans->GetRotation() : glm::vec3(0.0f);
-		glm::vec3 localScale = srcTrans ? srcTrans->GetScale() : glm::vec3(1.0f);
-
-		std::unique_ptr<GameObject> clone = src->Duplicate();
-		clone->SetName(MakeUniqueName(src->GetName()));
-		GameObject* registeredClone = Register(std::move(clone), parentNode);
-
-		if (TransformComponent* cloneTrans = registeredClone->GetComponent<TransformComponent>())
-		{
-			cloneTrans->SetPosition(localPos);
-			cloneTrans->SetRotation(localRot);
-			cloneTrans->SetScale(localScale);
-		}
-
-		for (GameObject* child : src->GetChildren())
-		{
-			duplicateRecursive(child, registeredClone);
-		}
-
-		return registeredClone;
+		GameObject* src;
+		GameObject* parentNode;
 	};
 
-	GameObject* duplicatedRoot = duplicateRecursive(target, targetParent);
+	std::stack<DuplicateTask> stack;
+	stack.push({ target, targetParent });
+	GameObject* duplicatedRoot = nullptr;
+
+	while (!stack.empty())
+	{
+		DuplicateTask current = stack.top();
+		stack.pop();
+
+		GameObject* src = current.src;
+		GameObject* parentNode = current.parentNode;
+		if (!src) continue;
+
+		// El clon copia el transform local y Register lo conserva bajo su nuevo padre; solo la raíz recibe sufijo (1), (2)...
+		std::unique_ptr<GameObject> clone = src->Duplicate();
+		if (duplicatedRoot == nullptr)
+		{
+			clone->SetName(MakeUniqueName(src->GetName()));
+		}
+		GameObject* registeredClone = Register(std::move(clone), parentNode);
+
+		if (duplicatedRoot == nullptr)
+		{
+			duplicatedRoot = registeredClone;
+		}
+
+		const std::vector<GameObject*>& children = src->GetChildren();
+		for (size_t i = children.size(); i > 0; --i)
+		{
+			stack.push({ children[i - 1], registeredClone });
+		}
+	}
+
 	SetSelected(duplicatedRoot);
-	LOG("[Scene] GameObject '%s' duplicado como '%s' (Total entidades: %zu)",
-		target->GetName().c_str(), duplicatedRoot->GetName().c_str(), sceneEntities.size());
+	if (duplicatedRoot)
+	{
+		LOG("[Scene] GameObject '%s' duplicado como '%s' (Total entidades: %zu)",
+			target->GetName().c_str(), duplicatedRoot->GetName().c_str(), sceneEntities.size());
+	}
 
 	return duplicatedRoot;
 }
 
 void Scene::HandleDroppedFile(const std::string& filePath)
 {
-	ImporterManager::ImportFile(filePath, selected);
+	ImporterManager::HandleDroppedFile(filePath, selected);
+	spacePartitioningDirty = true;
+}
+
+void Scene::SetTreeParameters(int maxObjectsPerNode, int maxDepth)
+{
+	maxObjectsPerNode = std::max(1, maxObjectsPerNode);
+	maxDepth = std::max(1, maxDepth);
+	if (treeMaxObjectsPerNode != maxObjectsPerNode || treeMaxDepth != maxDepth)
+	{
+		treeMaxObjectsPerNode = maxObjectsPerNode;
+		treeMaxDepth = maxDepth;
+		RebuildSpacePartitioning();
+		MarkSceneDirty();
+	}
+}
+
+void Scene::MarkSpacePartitioningDirty(const GameObject* moved)
+{
+	if (moved == nullptr) { spacePartitioningDirty = true; return; }
+	std::stack<const GameObject*> stack;
+	stack.push(moved);
+	while (!stack.empty())
+	{
+		const GameObject* node = stack.top();
+		stack.pop();
+		if (node->IsStatic())
+		{
+			spacePartitioningDirty = true;
+			return;
+		}
+		for (const GameObject* child : node->GetChildren()) stack.push(child);
+	}
+}
+
+void Scene::RebuildSpacePartitioning()
+{
+	std::vector<Octree::Entry> staticEntries;
+
+	std::stack<GameObject*> stack;
+	stack.push(&sceneRoot);
+
+	while (!stack.empty())
+	{
+		GameObject* node = stack.top();
+		stack.pop();
+		if (!node || !node->IsActive()) continue;
+
+		if (node != &sceneRoot && node->IsStatic() && node->HasWorldAABB())
+		{
+			staticEntries.push_back({ node, node->GetWorldAABB() });
+		}
+
+		const std::vector<GameObject*>& children = node->GetChildren();
+		for (size_t i = children.size(); i > 0; --i)
+		{
+			stack.push(children[i - 1]);
+		}
+	}
+
+	octree.Build(staticEntries, treeMaxObjectsPerNode, treeMaxDepth);
+	spacePartitioningDirty = false;
+
+	// Mover un Static reconstruye cada frame: solo se avisa cuando cambia el árbol
+	if (staticEntries.size() != loggedOctreeObjects || octree.GetNodeCount() != loggedOctreeNodes)
+	{
+		loggedOctreeObjects = staticEntries.size();
+		loggedOctreeNodes = octree.GetNodeCount();
+		LOG("[Scene] Space Partitioning reconstruido (%zu objetos Static): Octree=%zu nodos, profundidad %d",
+			staticEntries.size(), octree.GetNodeCount(), octree.GetDepthReached());
+	}
+}
+
+std::string Scene::GetSceneDisplayName() const
+{
+	if (currentScenePath.empty())
+	{
+		return "Untitled";
+	}
+	std::filesystem::path p(currentScenePath);
+	std::string stem = p.stem().string();
+	return stem.empty() ? "Untitled" : stem;
+}
+
+void Scene::MarkSceneDirty()
+{
+	if (isLoadingOrInitializing) return;
+	if (!sceneDirty)
+	{
+		sceneDirty = true;
+		UpdateWindowTitle();
+	}
+}
+
+void Scene::UpdateWindowTitle() const
+{
+	if (Engine::GetInstance().window)
+	{
+		std::string suffix = " - " + GetSceneDisplayName();
+		if (sceneDirty)
+		{
+			suffix += "*";
+		}
+		Engine::GetInstance().window->SetSceneTitleInfo(suffix);
+	}
+}
+
+void Scene::NewScene()
+{
+	if (Engine::GetInstance().IsStopped())
+	{
+		SaveEditorState();
+	}
+	isLoadingOrInitializing = true;
+	ClearScene();
+	++sceneLoadVersion;
+
+	if (CameraComponent* editorCam = editorCameraObj ? editorCameraObj->GetComponent<CameraComponent>() : nullptr)
+	{
+		editorCam->ResetCamera();
+	}
+
+	// Instanciar Main Camera por defecto en la nueva escena
+	auto gameCamObj = std::make_unique<GameObject>("Main Camera");
+	auto gameCamTrans = std::make_unique<TransformComponent>(gameCamObj.get());
+	gameCamTrans->SetPosition(glm::vec3(0.0f, 2.0f, 7.0f));
+	gameCamTrans->SetRotation(glm::vec3(-10.0f, 0.0f, 0.0f));
+	gameCamObj->AddComponent(std::move(gameCamTrans));
+
+	auto gameCamComp = std::make_unique<CameraComponent>(gameCamObj.get());
+	gameCamObj->AddComponent(std::move(gameCamComp));
+
+	gameCameraPtr = Register(std::move(gameCamObj), &sceneRoot);
+	selectionRevision++;
+	RebuildSpacePartitioning();
+
+	currentScenePath.clear();
+	sceneDirty = false;
+	isLoadingOrInitializing = false;
+	UpdateWindowTitle();
+
+	LOG("[Scene] Nueva escena creada ('Untitled', 1 entidad: 'Main Camera').");
+}
+
+GameObject* Scene::CreateCamera(GameObject* parent)
+{
+	auto newObj = std::make_unique<GameObject>(MakeUniqueName("Camera"));
+	newObj->AddComponent(std::make_unique<TransformComponent>(newObj.get()));
+	auto camera = std::make_unique<CameraComponent>(newObj.get());
+
+	// Cada cámara nueva va al primer display libre, para poder verla en la vista Game eligiendo ese display
+	bool used[CameraComponent::MAX_DISPLAYS] = {};
+	for (const GameObject* other : GetCameras())
+	{
+		used[other->GetComponent<CameraComponent>()->targetDisplay] = true;
+	}
+	for (int display = 0; display < CameraComponent::MAX_DISPLAYS; ++display)
+	{
+		if (!used[display])
+		{
+			camera->targetDisplay = display;
+			break;
+		}
+	}
+	newObj->AddComponent(std::move(camera));
+
+	GameObject* registered = Register(std::move(newObj), parent);
+	if (gameCameraPtr == nullptr) SetGameCamera(registered); // la primera de la escena es la Main Camera
+	LOG("[Scene] Cámara '%s' creada (Display %d)", registered->GetName().c_str(),
+		registered->GetComponent<CameraComponent>()->targetDisplay + 1);
+	return registered;
+}
+
+void Scene::SetGameCamera(GameObject* cameraObject)
+{
+	if (cameraObject == nullptr || (OwnsObject(cameraObject) && cameraObject->GetComponent<CameraComponent>() != nullptr))
+	{
+		gameCameraPtr = cameraObject;
+		MarkSceneDirty();
+	}
 }

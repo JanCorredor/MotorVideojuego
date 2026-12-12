@@ -1,0 +1,131 @@
+{
+	"gameObjects": [
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Camera"
+			],
+			"components": {
+				"Camera": {
+					"active": true,
+					"far": 500.0,
+					"fov": 45.0,
+					"frustumCulling": true,
+					"near": 0.10000000149011612,
+					"orthoSize": 5.0,
+					"orthographic": false,
+					"targetDisplay": 0
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						2.0,
+						7.0
+					],
+					"rotation": [
+						-10.000000953674316,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						1.0,
+						0.9999999403953552,
+						0.9999999403953552
+					]
+				}
+			},
+			"mainCamera": true,
+			"name": "Main Camera",
+			"parent": 0,
+			"static": false,
+			"uid": 13710042015929667653
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform"
+			],
+			"components": {
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"rotation": [
+						-0.0,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						0.009999999776482582,
+						0.009999999776482582,
+						0.009999999776482582
+					]
+				}
+			},
+			"name": "wooden watch tower2",
+			"parent": 0,
+			"static": false,
+			"uid": 9726957474027302871
+		},
+		{
+			"active": true,
+			"componentOrder": [
+				"Transform",
+				"Mesh",
+				"Material"
+			],
+			"components": {
+				"Material": {
+					"active": true,
+					"checkerboard": false,
+					"color": [
+						1.0,
+						1.0,
+						1.0,
+						1.0
+					],
+					"texture": 14260475656956381900,
+					"useTexture": true,
+					"usingMissingTexture": false
+				},
+				"Mesh": {
+					"active": true,
+					"mesh": 12397652828391370149
+				},
+				"Transform": {
+					"active": true,
+					"position": [
+						0.0,
+						67.14997100830078,
+						0.0
+					],
+					"rotation": [
+						-90.00000762939453,
+						0.0,
+						-0.0
+					],
+					"scale": [
+						100.0,
+						100.0,
+						100.0
+					]
+				}
+			},
+			"name": "watchtowerHigh",
+			"parent": 9726957474027302871,
+			"static": false,
+			"uid": 5705731819779935452
+		}
+	],
+	"name": "Atalaya",
+	"spacePartitioning": {
+		"maxDepth": 5,
+		"maxObjectsPerNode": 1
+	},
+	"version": 3
+}

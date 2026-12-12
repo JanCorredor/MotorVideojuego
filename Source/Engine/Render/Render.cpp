@@ -20,7 +20,13 @@
 #include "../Scene/GameObjects/Components/MaterialComponent.h"
 #include "../Scene/GameObjects/Components/CameraComponent.h"
 
+#include "../Geometry/AABB.h"
+#include "../Geometry/Frustum.h"
+
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <stack>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
@@ -83,12 +89,10 @@ Render::Render() : Module()
 	background.a = 255;
 }
 
-// Destructor
 Render::~Render()
 {
 }
 
-// Called before render is available
 bool Render::Awake()
 {
 	LOG("Initializing OpenGL renderer");
@@ -114,7 +118,6 @@ bool Render::Awake()
 	return true;
 }
 
-// Called before the first frame
 bool Render::Start() {
 	LOG("render start");
 
@@ -196,16 +199,26 @@ bool Render::Start() {
 	const char* singleColorVS = 
 		"#version 460 core\n"
 		"layout (location = 0) in vec3 aPos;\n"
-		"\n"
+		"layout (location = 1) in vec3 aNormal;\n"
 		"uniform mat4 model;\n"
 		"uniform mat4 view;\n"
 		"uniform mat4 projection;\n"
-		"uniform float scaleFactor;\n" // Scale
+		"uniform float outlineWidth;\n"
 		"\n"
 		"void main()\n"
 		"{\n"
-		"   vec3 scaledPos = aPos * scaleFactor;\n"
-		"   gl_Position = projection * view * model * vec4(scaledPos, 1.0);\n"
+		"   vec4 clipPos = projection * view * model * vec4(aPos, 1.0);\n"
+		"   if (length(aNormal) > 1e-5)\n"
+		"   {\n"
+		"       vec3 worldNormal = normalize(mat3(transpose(inverse(model))) * aNormal);\n"
+		"       vec4 clipNormal = projection * view * vec4(worldNormal, 0.0);\n"
+		"       float len = length(clipNormal.xy);\n"
+		"       if (len > 1e-5)\n"
+		"       {\n"
+		"           clipPos.xy += (clipNormal.xy / len) * outlineWidth * clipPos.w;\n"
+		"       }\n"
+		"   }\n"
+		"   gl_Position = clipPos;\n"
 		"}\0";
 
 	const char* singleColorFS = 
@@ -280,6 +293,41 @@ bool Render::Start() {
 	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
 	glBindVertexArray(0);
 
+	/////////////////////  Gizmos (AABB, frustum, Octree, rayo: color por vértice, una sola llamada) /////////////
+	const char* gizmoVS = "#version 460 core\n"
+		"layout (location = 0) in vec3 aPos;\n"
+		"layout (location = 1) in vec3 aColor;\n"
+		"uniform mat4 viewProjection;\n"
+		"out vec3 vColor;\n"
+		"void main()\n"
+		"{\n"
+		"   vColor = aColor;\n"
+		"   gl_Position = viewProjection * vec4(aPos, 1.0);\n"
+		"}\0";
+
+	const char* gizmoFS = "#version 460 core\n"
+		"in vec3 vColor;\n"
+		"out vec4 FragColor;\n"
+		"void main()\n"
+		"{\n"
+		"   FragColor = vec4(vColor, 1.0);\n"
+		"}\0";
+
+	gizmoProgram = BuildProgram(gizmoVS, gizmoFS, "Gizmos");
+	gizmoViewProjection = glGetUniformLocation(gizmoProgram, "viewProjection");
+
+	glGenVertexArrays(1, &gizmoVAO);
+	glGenBuffers(1, &gizmoVBO);
+	glBindVertexArray(gizmoVAO);
+	glBindBuffer(GL_ARRAY_BUFFER, gizmoVBO);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(GizmoVertex), (void*)offsetof(GizmoVertex, position));
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(GizmoVertex), (void*)offsetof(GizmoVertex, color));
+	glBindVertexArray(0);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	gizmoLines.reserve(INITIAL_DEBUG_BUFFER_CAPACITY);
+
 	////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 	// Ubicaciones de uniforms: se consultan una sola vez
@@ -300,7 +348,7 @@ bool Render::Start() {
 	scu.view = glGetUniformLocation(singleColorShaderProgram, "view");
 	scu.projection = glGetUniformLocation(singleColorShaderProgram, "projection");
 	scu.color = glGetUniformLocation(singleColorShaderProgram, "uColor");
-	scu.scaleFactor = glGetUniformLocation(singleColorShaderProgram, "scaleFactor");
+	scu.outlineWidth = glGetUniformLocation(singleColorShaderProgram, "outlineWidth");
 
 	// Buffers persistentes para el dibujo de depuración
 	glGenVertexArrays(1, &debugVAO);
@@ -313,7 +361,7 @@ bool Render::Start() {
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	// Inicializar geometría persistente de Grid y Axis
-	CreateGridAndAxisBuffers();
+	CreateGridResources();
 
 	int width = Engine::GetInstance().window->GetWidth();
 	int height = Engine::GetInstance().window->GetHeight();
@@ -328,150 +376,159 @@ bool Render::Start() {
 	return true;
 }
 
-void Render::CreateGridAndAxisBuffers()
+void Render::CreateGridResources()
 {
-	// Cuadrícula en el plano XZ de -50 a +50 con paso 1.0
-	std::vector<float> gridVerts;
-	gridVerts.reserve((101 + 101) * 2 * 3);
-
-	constexpr int GRID_RANGE = 50;
-	for (int i = -GRID_RANGE; i <= GRID_RANGE; ++i)
+	// Rejilla infinita: un cuadrado a pantalla completa; cada píxel deshace vista y proyección y corta el rayo con el
+	// plano. Las líneas miden ~1 píxel (fwidth), el espaciado (1, 10, 100...) depende de la distancia y se desvanecen
+	const char* gridVS = R"(#version 460 core
+	layout (location = 0) in vec2 aPos;
+	uniform mat4 invViewProjection;
+	out vec3 nearPoint;
+	out vec3 farPoint;
+	vec3 Unproject(vec3 p)
 	{
-		const float coord = static_cast<float>(i);
-		// Líneas paralelas a Z (avanzan en X)
-		gridVerts.push_back(coord); gridVerts.push_back(0.0f); gridVerts.push_back(-static_cast<float>(GRID_RANGE));
-		gridVerts.push_back(coord); gridVerts.push_back(0.0f); gridVerts.push_back(static_cast<float>(GRID_RANGE));
+		vec4 r = invViewProjection * vec4(p, 1.0);
+		return r.xyz / r.w;
+	}
+	void main()
+	{
+		nearPoint = Unproject(vec3(aPos, -1.0));
+		farPoint = Unproject(vec3(aPos, 1.0));
+		gl_Position = vec4(aPos, 0.0, 1.0);
+	})";
 
-		// Líneas paralelas a X (avanzan en Z)
-		gridVerts.push_back(-static_cast<float>(GRID_RANGE)); gridVerts.push_back(0.0f); gridVerts.push_back(coord);
-		gridVerts.push_back(static_cast<float>(GRID_RANGE));  gridVerts.push_back(0.0f); gridVerts.push_back(coord);
+	const char* gridFS = R"(#version 460 core
+	in vec3 nearPoint;
+	in vec3 farPoint;
+	out vec4 FragColor;
+	uniform mat4 viewProjection;
+	uniform int planeAxis;      // 0: plano XZ | 1: plano XY | 2: plano ZY
+	uniform vec3 fadeOrigin;
+	uniform float fadeDistance;
+	uniform float lodHeight;    // distancia al plano: decide el espaciado
+	uniform float cellSize;     // espaciado base de la rejilla
+
+	float GridLine(vec2 coord, float spacing)
+	{
+		vec2 c = coord / spacing;
+		vec2 d = fwidth(c);
+		vec2 g = abs(fract(c - 0.5) - 0.5) / max(d, vec2(1e-6));
+		return 1.0 - min(min(g.x, g.y), 1.0);
 	}
 
-	gridVertexCount = static_cast<int>(gridVerts.size() / 3);
+	void main()
+	{
+		vec3 dir = farPoint - nearPoint;
+		float denom = (planeAxis == 0) ? dir.y : ((planeAxis == 1) ? dir.z : dir.x);
+		float origin = (planeAxis == 0) ? nearPoint.y : ((planeAxis == 1) ? nearPoint.z : nearPoint.x);
+		if (abs(denom) < 1e-8) discard;
+		float t = -origin / denom;
+		if (t < 0.0 || t > 1.0) discard;
 
-	glGenVertexArrays(1, &gridVAO);
-	glGenBuffers(1, &gridVBO);
-	glBindVertexArray(gridVAO);
-	glBindBuffer(GL_ARRAY_BUFFER, gridVBO);
-	glBufferData(GL_ARRAY_BUFFER, gridVerts.size() * sizeof(float), gridVerts.data(), GL_STATIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-	glBindVertexArray(0);
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
+		vec3 p = nearPoint + t * dir;
+		vec2 coord = (planeAxis == 0) ? p.xz : ((planeAxis == 1) ? p.xy : p.zy);
 
-	// Ejes divididos en Negativo y Positivo (Escalados a 5.0)
-	std::vector<float> axisVerts = {
-		// --- EJE X ---
-		-5.0f, 0.0005f, 0.0f,   // 0: X Negativo (Inicio)
-		 0.0f, 0.0005f, 0.0f,   // 1: X Centro
-		 0.0f, 0.0005f, 0.0f,   // 2: X Centro
-		 5.0f, 0.0005f, 0.0f,   // 3: X Positivo (Fin)
+		// Profundidad del punto del plano: los objetos tapan la rejilla
+		vec4 clip = viewProjection * vec4(p, 1.0);
+		gl_FragDepth = (clip.z / clip.w) * 0.5 + 0.5;
 
-		 // --- EJE Y ---
-		  0.0f,  0.0f,   0.0f,   // 4: Y Centro (Origen)
-		  0.0f,  5.0f,   0.0f,   // 5: Y Positivo (Fin)
+		// Espaciado 10^n, mezclado suavemente con el nivel siguiente
+		float lod = max(0.0, log(max(lodHeight / cellSize, 1e-3)) / log(10.0) - 0.35);
+		float spacing = cellSize * pow(10.0, floor(lod));
+		float blend = fract(lod);
 
-		  // --- EJE Z ---
-		   0.0f, 0.0005f, -5.0f,  // 6: Z Negativo (Inicio)
-		   0.0f, 0.0005f,  0.0f,  // 7: Z Centro
-		   0.0f, 0.0005f,  0.0f,  // 8: Z Centro
-		   0.0f, 0.0005f,  5.0f,  // 9: Z Positivo (Fin)
+		float dist = length(p - fadeOrigin);
+		float minorFade = 1.0 - smoothstep(fadeDistance * 0.15, fadeDistance * 0.6, dist);
+		float minor = GridLine(coord, spacing) * (1.0 - blend) * minorFade;
+		float major = GridLine(coord, spacing * 10.0);
+		float alpha = max(minor * 0.30, major * 0.50) * (1.0 - smoothstep(fadeDistance * 0.35, fadeDistance, dist));
+		if (alpha < 0.01) discard;
+		FragColor = vec4(vec3(0.62), alpha);
+	})";
 
-		   // --- MARCAS / FLECHAS EN LOS EXTREMOS POSITIVOS (Proporcionales) ---
-		   // Flecha X+ (punta en 5.0, base en 4.5)
-			5.0f, 0.0005f,  0.0f,    4.5f, 0.0005f,  0.25f,
-			5.0f, 0.0005f,  0.0f,    4.5f, 0.0005f, -0.25f,
+	gridProgram = BuildProgram(gridVS, gridFS, "InfiniteGrid");
+	gu.invViewProjection = glGetUniformLocation(gridProgram, "invViewProjection");
+	gu.viewProjection = glGetUniformLocation(gridProgram, "viewProjection");
+	gu.planeAxis = glGetUniformLocation(gridProgram, "planeAxis");
+	gu.fadeOrigin = glGetUniformLocation(gridProgram, "fadeOrigin");
+	gu.fadeDistance = glGetUniformLocation(gridProgram, "fadeDistance");
+	gu.lodHeight = glGetUniformLocation(gridProgram, "lodHeight");
+	gu.cellSize = glGetUniformLocation(gridProgram, "cellSize");
 
-			// Flecha Y+ (punta en 5.0, base en 4.5)
-			 0.0f,  5.0f,    0.0f,    0.25f,  4.5f,   0.0f,
-			 0.0f,  5.0f,    0.0f,   -0.25f,  4.5f,   0.0f,
-
-			 // Flecha Z+ (punta en 5.0, base en 4.5)
-			  0.0f, 0.0005f,  5.0f,    0.25f, 0.0005f,  4.5f,
-			  0.0f, 0.0005f,  5.0f,   -0.25f, 0.0005f,  4.5f
-	};
-
-	axisVertexCount = static_cast<int>(axisVerts.size() / 3);
-
-	glGenVertexArrays(1, &axisVAO);
-	glGenBuffers(1, &axisVBO);
-	glBindVertexArray(axisVAO);
-	glBindBuffer(GL_ARRAY_BUFFER, axisVBO);
-	glBufferData(GL_ARRAY_BUFFER, axisVerts.size() * sizeof(float), axisVerts.data(), GL_STATIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-	glBindVertexArray(0);
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-	LOG("[Render] Buffers estáticos creados para Grid (%d vértices) y Axis (%d vértices)",
-		gridVertexCount, axisVertexCount);
+	LOG("[Render] Grid infinita (shader) creada");
 }
 
-void Render::DestroyGridAndAxisBuffers()
+void Render::DestroyGridResources()
 {
-	if (gridVBO != 0) { glDeleteBuffers(1, &gridVBO); gridVBO = 0; }
-	if (gridVAO != 0) { glDeleteVertexArrays(1, &gridVAO); gridVAO = 0; }
-	gridVertexCount = 0;
-
-	if (axisVBO != 0) { glDeleteBuffers(1, &axisVBO); axisVBO = 0; }
-	if (axisVAO != 0) { glDeleteVertexArrays(1, &axisVAO); axisVAO = 0; }
-	axisVertexCount = 0;
+	if (gridProgram != 0) { glDeleteProgram(gridProgram); gridProgram = 0; }
 }
 
-void Render::DrawGridAndAxis(const glm::mat4& view, const glm::mat4& projection)
+void Render::DrawInfiniteGrid(const glm::mat4& view, const glm::mat4& projection)
 {
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
+	Scene* scene = Engine::GetInstance().scene.get();
+	GameObject* cameraObj = scene ? scene->GetEditorCameraObject() : nullptr;
+	const CameraComponent* camera = cameraObj ? cameraObj->GetComponent<CameraComponent>() : nullptr;
+	if (camera == nullptr || gridProgram == 0 || depthDebugVAO == 0) return;
 
-	if (!settings.showGrid && !settings.showAxis) return;
+	// En las vistas ortográficas laterales el suelo se ve de canto: se usa el plano que mira a la cámara
+	int planeAxis = 0;
+	if (camera->IsOrthographic())
+	{
+		const glm::vec3 a = glm::abs(camera->GetFront());
+		if (a.z > a.y && a.z > a.x) planeAxis = 1;
+		else if (a.x > a.y && a.x > a.z) planeAxis = 2;
+	}
 
-	glUseProgram(lineShaderProgram);
-	glUniformMatrix4fv(lu.view, 1, GL_FALSE, glm::value_ptr(view));
-	glUniformMatrix4fv(lu.projection, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniformMatrix4fv(lu.model, 1, GL_FALSE, glm::value_ptr(glm::mat4(1.0f)));
+	const glm::vec3 cameraPos = camera->GetWorldPosition();
+	const float halfHeight = camera->GetOrbitDistance() * std::tan(glm::radians(camera->fov) * 0.5f);
+	float lodHeight = 0.0f;
+	glm::vec3 fadeOrigin = cameraPos;
+	float fadeDistance = 0.0f;
+	if (camera->IsOrthographic())
+	{
+		// Unas 20 celdas pequeñas en el alto de la vista; con 1,5 x el alto quedaban una o dos líneas al alejarse
+		lodHeight = halfHeight * 0.45f;
+		// El fundido se mide dentro del plano: el pivote puede estar lejos de él en la dirección de la vista
+		fadeOrigin = camera->GetPivot();
+		if (planeAxis == 0) fadeOrigin.y = 0.0f; else if (planeAxis == 1) fadeOrigin.z = 0.0f; else fadeOrigin.x = 0.0f;
+		fadeDistance = std::max(halfHeight * 16.0f, 20.0f) * settings.gridFadeScale;
+	}
+	else
+	{
+		const float planeCoord = (planeAxis == 0) ? cameraPos.y : ((planeAxis == 1) ? cameraPos.z : cameraPos.x);
+		lodHeight = std::abs(planeCoord);
+		const float effectiveFar = std::max({ camera->farPlane, camera->GetOrbitDistance() * 4.0f, 30.0f });
+		fadeDistance = std::clamp(std::max(lodHeight, camera->GetOrbitDistance()) * 25.0f * settings.gridFadeScale, 10.0f, effectiveFar);
+	}
 
+	const glm::mat4 viewProjection = projection * view;
+	glUseProgram(gridProgram);
+	glUniformMatrix4fv(gu.invViewProjection, 1, GL_FALSE, glm::value_ptr(glm::inverse(viewProjection)));
+	glUniformMatrix4fv(gu.viewProjection, 1, GL_FALSE, glm::value_ptr(viewProjection));
+	glUniform1i(gu.planeAxis, planeAxis);
+	glUniform3fv(gu.fadeOrigin, 1, glm::value_ptr(fadeOrigin));
+	glUniform1f(gu.fadeDistance, fadeDistance);
+	glUniform1f(gu.lodHeight, lodHeight);
+	glUniform1f(gu.cellSize, std::max(settings.gridCellSize, 0.01f));
+
+	// Transparente, con test de profundidad pero sin escribirla
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_STENCIL_TEST);
 	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+	glDepthMask(GL_FALSE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	// Dibujar Grid
-	if (settings.showGrid && gridVAO != 0)
-	{
-		glLineWidth(1.0f);
-		glUniform3f(lu.color, 0.32f, 0.32f, 0.35f);
-		glBindVertexArray(gridVAO);
-		glDrawArrays(GL_LINES, 0, gridVertexCount);
-		glBindVertexArray(0);
-	}
+	glBindVertexArray(depthDebugVAO);
+	glDrawArrays(GL_TRIANGLES, 0, 6);
+	glBindVertexArray(0);
 
-	if (settings.showAxis && axisVAO != 0)
-	{
-		glBindVertexArray(axisVAO);
-
-		// --- EJE X ---
-		glLineWidth(2.5f);
-		// X Positivo (Rojo brillante)
-		glUniform3f(lu.color, 0.95f, 0.22f, 0.22f);
-		glDrawArrays(GL_LINES, 2, 2);
-
-		// --- EJE Y (Ya es solo positivo) ---
-		// Y Positivo (Verde brillante)
-		glUniform3f(lu.color, 0.22f, 0.95f, 0.22f);
-		glDrawArrays(GL_LINES, 4, 2);
-
-		// --- EJE Z ---
-		glLineWidth(2.5f);
-		// Z Positivo (Azul brillante)
-		glUniform3f(lu.color, 0.25f, 0.55f, 1.0f);
-		glDrawArrays(GL_LINES, 8, 2);
-
-		// --- FLECHAS DE LOS EXTREMOS POSITIVOS ---
-		glLineWidth(2.0f);
-		glUniform3f(lu.color, 1.0f, 1.0f, 1.0f);
-		glDrawArrays(GL_LINES, 10, 12);
-
-		glBindVertexArray(0);
-		glLineWidth(1.0f);
-	}
+	glDepthMask(GL_TRUE);
+	glDepthFunc(GL_LESS);
+	glDisable(GL_BLEND);
+	if (settings.cullFace) glEnable(GL_CULL_FACE);
 }
 
 void Render::SetViewportSize(int width, int height)
@@ -587,7 +644,6 @@ void Render::CreateFramebuffer(int width, int height)
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// Called each loop iteration
 bool Render::PreUpdate()
 {
 #ifdef _DEBUG
@@ -630,14 +686,14 @@ bool Render::Update(float dt)
 
 void Render::BindDefaultFramebuffer()
 {
-	// Unbind FBO and prepare default framebuffer for UI rendering
+	// La UI se dibuja en el framebuffer por defecto
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 	int winW = Engine::GetInstance().window->GetWidth();
 	int winH = Engine::GetInstance().window->GetHeight();
 	glViewport(0, 0, winW > 0 ? winW : 800, winH > 0 ? winH : 600);
 
-	// Reset states that might affect ImGui
+	// Estados que afectarían a ImGui
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
@@ -645,6 +701,72 @@ void Render::BindDefaultFramebuffer()
 
 	glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+}
+
+CullingStats Render::CollectVisibleObjects(const glm::mat4& cullViewProj, bool frustumCulling)
+{
+	visibleObjects.clear();
+	CullingStats stats;
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (!scene) return stats;
+
+	if (frustumCulling)
+	{
+		scene->CollectVisible(Frustum(cullViewProj), visibleObjects, &stats);
+	}
+	else
+	{
+		scene->CollectRenderables(visibleObjects);
+		stats.totalMeshObjects = stats.visibleObjects = static_cast<int>(visibleObjects.size());
+	}
+	return stats;
+}
+
+void Render::DrawObjects(const std::vector<GameObject*>& objects, const glm::vec3& cameraPosition)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	opaqueItems.clear();
+	transparentItems.clear();
+	for (GameObject* go : objects)
+	{
+		const glm::mat4 worldMatrix = go->GetWorldMatrix();
+		MaterialComponent* mat = go->GetComponent<MaterialComponent>();
+		if (mat && mat->IsActive() && mat->HasTransparentAlpha())
+		{
+			const glm::vec3 toCamera = cameraPosition - glm::vec3(worldMatrix[3]);
+			transparentItems.push_back({ go, worldMatrix, glm::dot(toCamera, toCamera) });
+		}
+		else
+		{
+			opaqueItems.push_back({ go, worldMatrix, 0.0f });
+		}
+	}
+
+	// Transparentes de más lejano a más cercano (Back-to-Front)
+	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
+		return a.distanceSq > b.distanceSq;
+		});
+
+	// Opacos: escriben en el Depth Buffer
+	glDepthMask(GL_TRUE);
+	for (const RenderItem& item : opaqueItems)
+	{
+		DrawSingleGameObject(item.go, item.modelMatrix);
+	}
+
+	// Transparentes: blending y sin escribir profundidad
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glDepthMask(GL_FALSE);
+	for (const RenderItem& item : transparentItems)
+	{
+		DrawSingleGameObject(item.go, item.modelMatrix);
+	}
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
 }
 
 void Render::RenderScene()
@@ -676,13 +798,13 @@ void Render::RenderScene()
 	if (settings.cullFace) glEnable(GL_CULL_FACE);
 	else glDisable(GL_CULL_FACE);
 
-	if (settings.wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+	if (settings.shading == ShadingMode::Wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 	else glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
 	glUseProgram(shaderProgram);
 
 	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* cameraObj = scene ? scene->GetMainCameraObject() : nullptr;
+	GameObject* cameraObj = scene ? scene->GetEditorCameraObject() : nullptr;
 	CameraComponent* camera = cameraObj ? cameraObj->GetComponent<CameraComponent>() : nullptr;
 
 	glm::mat4 view = glm::mat4(1.0f);
@@ -693,9 +815,7 @@ void Render::RenderScene()
 		float aspectRatio = (fboHeight > 0) ? (float)fboWidth / (float)fboHeight : 1.0f;
 		view = camera->GetViewMatrix();
 		projection = camera->GetProjectionMatrix(aspectRatio);
-		if (auto camTrans = cameraObj->GetComponent<TransformComponent>()) {
-			cameraPos = camTrans->GetPosition();
-		}
+		cameraPos = camera->GetWorldPosition();
 	}
 
 	glUniformMatrix4fv(u.view, 1, GL_FALSE, glm::value_ptr(view));
@@ -704,87 +824,30 @@ void Render::RenderScene()
 	glUniform1i(u.texture, 0);
 
 	// -------------------------------------------------------------------------
-	// Recolección y Clasificación (Opacos vs Transparentes)
+	// Frustum culling (con la Main Camera si se pide) y dibujo
 	// -------------------------------------------------------------------------
-	struct RenderItem {
-		GameObject* go;
-		glm::mat4 modelMatrix;
-		float distanceToCamera;
-	};
-
-	std::vector<RenderItem> opaqueItems;
-	std::vector<RenderItem> transparentItems;
-
-	std::function<void(GameObject*, const glm::mat4&)> collectItems = [&](GameObject* go, const glm::mat4& parentMatrix) 
+	glm::mat4 cullViewProj = projection * view;
+	bool frustumCulling = settings.editorFrustumCulling;
+	if (settings.cullingPreview && scene)
 	{
-		if (!go || !go->IsActive()) return;
-
-		glm::mat4 globalMatrix = parentMatrix;
-		if (auto t = go->GetComponent<TransformComponent>()) 
+		GameObject* gameCamObj = scene->GetGameCameraObject();
+		CameraComponent* gameCam = (gameCamObj && gameCamObj->IsActiveInHierarchy()) ? gameCamObj->GetComponent<CameraComponent>() : nullptr;
+		if (gameCam)
 		{
-			globalMatrix = parentMatrix * t->GetLocalModelMatrix();
+			cullViewProj = gameCam->GetProjectionMatrix(GetGameAspectRatio()) * gameCam->GetViewMatrix();
+			frustumCulling = gameCam->frustumCulling;
 		}
-
-		if (go->GetComponent<MeshComponent>()) 
-		{
-			MaterialComponent* mat = go->GetComponent<MaterialComponent>();
-
-			// Usamos el nuevo método que revisa tanto el color como la textura cargada
-			bool isTransparent = mat ? mat->HasTransparentAlpha() : false;
-
-			glm::vec3 objPos = glm::vec3(globalMatrix[3]);
-			float dist = glm::length(cameraPos - objPos);
-
-			if (isTransparent) {
-				transparentItems.push_back({ go, globalMatrix, dist });
-			}
-			else {
-				opaqueItems.push_back({ go, globalMatrix, dist });
-			}
-		}
-
-		for (GameObject* child : go->GetChildren()) 
-		{
-			collectItems(child, globalMatrix);
-		}
-	};
-
-	if (scene->GetRoot()) {
-		collectItems(scene->GetRoot(), glm::mat4(1.0f));
 	}
 
-	// Ordenar transparentes de más lejano a más cercano (Back-to-Front)
-	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
-		return a.distanceToCamera > b.distanceToCamera;
-		});
+	stats.scene = CollectVisibleObjects(cullViewProj, frustumCulling);
+	DrawObjects(visibleObjects, cameraPos);
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-	// -------------------------------------------------------------------------
-	// Objetos Opacos (Escriben en Depth Buffer)
-	// -------------------------------------------------------------------------
-	glDepthMask(GL_TRUE);
-	for (const auto& item : opaqueItems) 
+	// "Shaded Wireframe": las aristas de las mallas encima del sombreado
+	if (settings.shading == ShadingMode::ShadedWireframe)
 	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
+		DrawShadedWireframe(visibleObjects, view, projection);
 	}
-
-	// -------------------------------------------------------------------------
-	// Objetos Transparentes
-	// -------------------------------------------------------------------------
-	// Mantenemos glDepthMask(GL_TRUE) si queremos que escriban su profundidad
-	// para que queden registrados en el Z-Buffer Visualizer y el Stencil del Outline
-	
-	// Blending para transparencias
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-	glDepthMask(GL_FALSE);
-	for (const auto& item : transparentItems) {
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-	glDepthMask(GL_TRUE); // Restaurar la máscara por defecto
-
-	// Blending para transparencias
-	glDisable(GL_BLEND);
 
 	// -------------------------------------------------------------------------
 	// PASE DE LINEARIZACIÓN DEL Z-BUFFER (Para ImGui)
@@ -829,11 +892,12 @@ void Render::RenderScene()
 	}
 
 	// -------------------------------------------------------------------------
-	// Grid, Axis y Debug
+	// Grid, Debug (contorno y normales) y gizmos (AABB, frustum, Octree, rayo)
 	// -------------------------------------------------------------------------
 
-	DrawGridAndAxis(view, projection);
+	if (settings.showGrid) DrawInfiniteGrid(view, projection);
 	DrawDebug(view, projection);
+	DrawSceneGizmos(projection * view);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -851,12 +915,11 @@ bool Render::PostUpdate()
 	return true;
 }
 
-// Called before quitting
-bool Render::CleanUp() 
+bool Render::CleanUp()
 {
 	DestroyFramebuffer();
 	DestroyGameFramebuffer();
-	DestroyGridAndAxisBuffers();
+	DestroyGridResources();
 
 	if (debugVBO != 0) { glDeleteBuffers(1, &debugVBO); debugVBO = 0; }
 	if (debugVAO != 0) { glDeleteVertexArrays(1, &debugVAO); debugVAO = 0; }
@@ -866,11 +929,18 @@ bool Render::CleanUp()
 	debugFaceLines.clear();
 	debugFaceLines.shrink_to_fit();
 
+	if (gizmoVBO != 0) { glDeleteBuffers(1, &gizmoVBO); gizmoVBO = 0; }
+	if (gizmoVAO != 0) { glDeleteVertexArrays(1, &gizmoVAO); gizmoVAO = 0; }
+	gizmoVBOCapacityBytes = 0;
+	gizmoLines.clear();
+	gizmoLines.shrink_to_fit();
+
 	if (shaderProgram != 0) { glDeleteProgram(shaderProgram); shaderProgram = 0; }
 	if (lineShaderProgram != 0) { glDeleteProgram(lineShaderProgram); lineShaderProgram = 0; }
 	if (singleColorShaderProgram != 0) { glDeleteProgram(singleColorShaderProgram); singleColorShaderProgram = 0; }
+	if (gizmoProgram != 0) { glDeleteProgram(gizmoProgram); gizmoProgram = 0; }
 
-	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración, Grid y Axis)");
+	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración y Grid)");
 	return true;
 }
 
@@ -911,12 +981,12 @@ void Render::DrawSingleGameObject(GameObject* go, const glm::mat4& worldMatrix)
 	MeshComponent* mesh = go->GetComponent<MeshComponent>();
 	MaterialComponent* material = go->GetComponent<MaterialComponent>();
 
-	if (mesh && mesh->GetPrimitive()) 
+	if (mesh && mesh->IsActive() && mesh->GetPrimitive()) 
 	{
 		glUniformMatrix4fv(u.model, 1, GL_FALSE, glm::value_ptr(worldMatrix));
 
 		glActiveTexture(GL_TEXTURE0);
-		if (material) 
+		if (material && material->IsActive()) 
 		{
 			unsigned int texId = material->GetActiveTextureID();
 			glUniform4fv(u.color, 1, glm::value_ptr(material->GetColor()));
@@ -939,9 +1009,7 @@ void Render::DrawSingleGameObject(GameObject* go, const glm::mat4& worldMatrix)
 		}
 
 		Scene* scene = Engine::GetInstance().scene.get();
-		GameObject* selectedObj = scene ? scene->GetSelected() : nullptr;
-		bool isSelected = (selectedObj != nullptr && settings.highlightSelection &&
-			(selectedObj == go || go->IsDescendantOf(selectedObj)));
+		bool isSelected = (scene != nullptr && settings.highlightSelection && scene->IsInSelectedHierarchy(go));
 
 		// Configurar Stencil para la selección (Aplica tanto a opacos como a transparentes)
 		if (isSelected)
@@ -952,7 +1020,11 @@ void Render::DrawSingleGameObject(GameObject* go, const glm::mat4& worldMatrix)
 			glStencilOp(GL_KEEP, GL_REPLACE, GL_REPLACE);
 		}
 
+		// Una escala negativa (p. ej. un nodo espejado del FBX) invierte el orden de los triángulos
+		const bool mirrored = glm::determinant(glm::mat3(worldMatrix)) < 0.0f;
+		if (mirrored) glFrontFace(GL_CW);
 		mesh->GetPrimitive()->Draw();
+		if (mirrored) glFrontFace(GL_CCW);
 
 		if (isSelected)
 		{
@@ -974,12 +1046,12 @@ void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection)
 	GameObject* selected = scene ? scene->GetSelected() : nullptr;
 
 	const bool wantNormals = settings.normals != NormalsMode::None;
-	const bool wantOutline = settings.highlightSelection && selected != nullptr;
+	const bool wantOutline = settings.highlightSelection && scene != nullptr && scene->HasSelection();
 	if (!wantNormals && !wantOutline) return;
 
-	if (wantOutline && selected)
+	if (wantOutline)
 	{
-		DrawSelectionOutline(selected, view, projection);
+		DrawSelectionOutline(scene->GetTopLevelSelection(), selected, view, projection);
 	}
 
 	if (wantNormals)
@@ -1050,29 +1122,214 @@ void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection)
 	}
 }
 
-void Render::CollectNormals(GameObject* go, const glm::mat4& parentMatrix)
+void Render::AddGizmoLine(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color)
 {
-	if (!go || !go->IsActive()) return;
+	gizmoLines.push_back({ a, color });
+	gizmoLines.push_back({ b, color });
+}
 
-	glm::mat4 globalMatrix = parentMatrix;
-	TransformComponent* transform = go->GetComponent<TransformComponent>();
-	if (transform) {
-		globalMatrix = parentMatrix * transform->GetLocalModelMatrix();
+void Render::AddGizmoBox(const std::array<glm::vec3, 8>& corners, const glm::vec3& color)
+{
+	// Esquinas ordenadas por bits (X, Y, Z): cada arista une dos esquinas que difieren en un solo bit
+	static const int edges[12][2] = {
+		{ 0, 1 }, { 2, 3 }, { 4, 5 }, { 6, 7 },
+		{ 0, 2 }, { 1, 3 }, { 4, 6 }, { 5, 7 },
+		{ 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 }
+	};
+	for (const auto& edge : edges)
+	{
+		AddGizmoLine(corners[edge[0]], corners[edge[1]], color);
+	}
+}
+
+float Render::GetGameAspectRatio() const
+{
+	if (gameFboWidth > 0 && gameFboHeight > 0) return (float)gameFboWidth / (float)gameFboHeight;
+	return (fboHeight > 0) ? (float)fboWidth / (float)fboHeight : 1.0f;
+}
+
+void Render::DrawSceneGizmos(const glm::mat4& viewProjection)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (!scene) return;
+
+	gizmoLines.clear();
+
+	GameObject* gameCamObj = scene->GetGameCameraObject();
+	const CameraComponent* gameCam = (gameCamObj && gameCamObj->IsActiveInHierarchy()) ? gameCamObj->GetComponent<CameraComponent>() : nullptr;
+	const Frustum gameFrustum = gameCam ? gameCam->GetFrustum(GetGameAspectRatio()) : Frustum();
+
+	// 1. Nodos del Octree (cian)
+	if (settings.drawOctree)
+	{
+		gizmoBoxes.clear();
+		scene->GetOctree().CollectNodeBoxes(gizmoBoxes);
+		for (const AABB& box : gizmoBoxes) AddGizmoBox(box.GetCorners(), glm::vec3(0.20f, 0.80f, 1.0f));
 	}
 
-	AppendNormals(go, globalMatrix);
+	// 2. AABB de las mallas: verde si la ve la Main Camera, rojo si no (gris sin Main Camera)
+	if (settings.drawAABB)
+	{
+		gizmoObjects.clear();
+		scene->CollectRenderables(gizmoObjects);
+		for (const GameObject* object : gizmoObjects)
+		{
+			const AABB box = object->GetWorldAABB();
+			glm::vec3 color(0.75f, 0.75f, 0.75f);
+			if (gameFrustum.IsValid()) color = gameFrustum.IsVisible(box) ? glm::vec3(0.15f, 0.95f, 0.30f) : glm::vec3(1.0f, 0.25f, 0.25f);
+			AddGizmoBox(box.GetCorners(), color);
+		}
+	}
 
-	for (GameObject* child : go->GetChildren()) {
-		CollectNormals(child, globalMatrix);
+	// 3. Caja de cada seleccionado con sus hijos (amarillo)
+	if (settings.drawSelectedAABB)
+	{
+		for (const GameObject* object : scene->GetTopLevelSelection())
+		{
+			const AABB box = object->GetHierarchyAABB();
+			if (box.IsValid()) AddGizmoBox(box.GetCorners(), glm::vec3(1.0f, 0.95f, 0.15f));
+		}
+	}
+
+	// 4. Frustum de la Main Camera (ámbar) y de las otras cámaras seleccionadas (gris)
+	if ((settings.drawFrustum || settings.cullingPreview) && gameFrustum.IsValid())
+	{
+		AddGizmoBox(gameFrustum.GetCorners(), glm::vec3(1.0f, 0.85f, 0.20f));
+	}
+	if (settings.drawFrustum)
+	{
+		for (const GameObject* object : scene->GetSelection())
+		{
+			const CameraComponent* camera = object->GetComponent<CameraComponent>();
+			if (object == gameCamObj || camera == nullptr || !object->IsActiveInHierarchy()) continue;
+			const Frustum frustum = camera->GetFrustum(GetGameAspectRatio());
+			if (frustum.IsValid()) AddGizmoBox(frustum.GetCorners(), glm::vec3(0.80f, 0.80f, 0.80f));
+		}
+	}
+
+	// 5. Último rayo del picking (magenta)
+	if (settings.drawPickRay && scene->HasLastPickRay())
+	{
+		const Ray& ray = scene->GetLastPickRay();
+		AddGizmoLine(ray.origin, ray.GetPoint(scene->GetLastPickRayLength()), glm::vec3(1.0f, 0.25f, 1.0f));
+	}
+
+	FlushGizmoLines(viewProjection);
+}
+
+void Render::FlushGizmoLines(const glm::mat4& viewProjection)
+{
+	if (gizmoLines.empty() || gizmoProgram == 0 || gizmoVAO == 0) return;
+
+	glDisable(GL_STENCIL_TEST);
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+
+	glBindVertexArray(gizmoVAO);
+	glBindBuffer(GL_ARRAY_BUFFER, gizmoVBO);
+
+	// La memoria de la GPU solo se vuelve a reservar cuando el buffer se queda pequeño
+	const size_t bytes = gizmoLines.size() * sizeof(GizmoVertex);
+	if (bytes > gizmoVBOCapacityBytes)
+	{
+		gizmoVBOCapacityBytes = bytes * 2;
+		glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)gizmoVBOCapacityBytes, nullptr, GL_DYNAMIC_DRAW);
+	}
+	glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)bytes, gizmoLines.data());
+
+	glUseProgram(gizmoProgram);
+	glUniformMatrix4fv(gizmoViewProjection, 1, GL_FALSE, glm::value_ptr(viewProjection));
+
+	glLineWidth(1.5f);
+	glDrawArrays(GL_LINES, 0, (GLsizei)gizmoLines.size());
+	glLineWidth(1.0f);
+
+	glBindVertexArray(0);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glDepthFunc(GL_LESS);
+}
+
+void Render::DrawShadedWireframe(const std::vector<GameObject*>& objects, const glm::mat4& view, const glm::mat4& projection)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+
+	glUseProgram(singleColorShaderProgram);
+	glUniformMatrix4fv(scu.view, 1, GL_FALSE, glm::value_ptr(view));
+	glUniformMatrix4fv(scu.projection, 1, GL_FALSE, glm::value_ptr(projection));
+	glUniform1f(scu.outlineWidth, 0.0f);
+	glUniform3f(scu.color, 0.08f, 0.08f, 0.09f);
+
+	// Las aristas no tocan el stencil (lo usa el contorno de selección) y se adelantan un poco a la superficie
+	glDisable(GL_STENCIL_TEST);
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+	glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+	glEnable(GL_POLYGON_OFFSET_LINE);
+	glPolygonOffset(-1.0f, -1.0f);
+
+	for (GameObject* go : objects)
+	{
+		const MeshComponent* mesh = go->GetComponent<MeshComponent>();
+		glUniformMatrix4fv(scu.model, 1, GL_FALSE, glm::value_ptr(go->GetWorldMatrix()));
+		mesh->GetPrimitive()->Draw();
+	}
+
+	glDisable(GL_POLYGON_OFFSET_LINE);
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+	glDepthFunc(GL_LESS);
+	glEnable(GL_STENCIL_TEST);
+}
+
+void Render::CollectNormals(GameObject* rootGo, const glm::mat4& rootParentMatrix)
+{
+	if (!rootGo || !rootGo->IsActive()) return;
+
+	struct NormalNode
+	{
+		GameObject* go;
+		glm::mat4 parentMatrix;
+	};
+
+	std::stack<NormalNode> stack;
+	stack.push({ rootGo, rootParentMatrix });
+
+	while (!stack.empty())
+	{
+		NormalNode current = stack.top();
+		stack.pop();
+
+		GameObject* go = current.go;
+		if (!go || !go->IsActive()) continue;
+
+		glm::mat4 globalMatrix = current.parentMatrix;
+		TransformComponent* transform = go->GetComponent<TransformComponent>();
+		if (transform)
+		{
+			globalMatrix = current.parentMatrix * transform->GetLocalModelMatrix();
+		}
+
+		AppendNormals(go, globalMatrix);
+
+		const std::vector<GameObject*>& children = go->GetChildren();
+		for (size_t i = children.size(); i > 0; --i)
+		{
+			stack.push({ children[i - 1], globalMatrix });
+		}
 	}
 }
 
 void Render::AppendNormals(GameObject* go, const glm::mat4& worldMatrix)
 {
 	MeshComponent* mesh = go->GetComponent<MeshComponent>();
-	if (!mesh || !mesh->GetPrimitive()) return;
+	if (!mesh || !mesh->IsActive() || !mesh->GetPrimitive()) return;
 
-	Primitive* prim = mesh->GetPrimitive();
+	const Primitive* prim = mesh->GetPrimitive();
 	const bool wantVertex = (settings.normals == NormalsMode::Vertex || settings.normals == NormalsMode::Both);
 	const bool wantFace = (settings.normals == NormalsMode::Face || settings.normals == NormalsMode::Both);
 
@@ -1110,13 +1367,20 @@ void Render::AppendNormals(GameObject* go, const glm::mat4& worldMatrix)
 	}
 }
 
-void Render::DrawSelectionOutline(GameObject* selected, const glm::mat4& view, const glm::mat4& projection)
+void Render::DrawSelectionOutline(const std::vector<GameObject*>& roots, const GameObject* active, const glm::mat4& view, const glm::mat4& projection)
 {
 #ifdef _DEBUG
 	ZoneScoped;
 #endif
 
-	if (!selected || !selected->IsActive()) return;
+	// El objeto activo y sus hijos con el color del contorno; el resto de la selección, algo más claro
+	struct OutlineNode { GameObject* go; bool activeGroup; };
+	std::stack<OutlineNode> stack;
+	for (GameObject* root : roots)
+	{
+		if (root && root->IsActive()) stack.push({ root, root == active });
+	}
+	if (stack.empty()) return;
 
 	glEnable(GL_STENCIL_TEST);
 	glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
@@ -1127,29 +1391,35 @@ void Render::DrawSelectionOutline(GameObject* selected, const glm::mat4& view, c
 	glUseProgram(singleColorShaderProgram);
 	glUniformMatrix4fv(scu.view, 1, GL_FALSE, glm::value_ptr(view));
 	glUniformMatrix4fv(scu.projection, 1, GL_FALSE, glm::value_ptr(projection));
-	glUniform1f(scu.scaleFactor, 1.03f);
-	glUniform3fv(scu.color, 1, glm::value_ptr(settings.outlineColor));
+	glUniform1f(scu.outlineWidth, 0.007f); // Grosor constante en pantalla (ajustable)
+	const glm::vec3 otherColor = glm::mix(settings.outlineColor, glm::vec3(1.0f, 0.95f, 0.75f), 0.45f);
 
-	std::function<void(GameObject*)> drawOutlineRecursive = [&](GameObject* node)
+	while (!stack.empty())
+	{
+		const OutlineNode current = stack.top();
+		stack.pop();
+
+		GameObject* node = current.go;
+		if (!node || !node->IsActive()) continue;
+
+		MeshComponent* mesh = node->GetComponent<MeshComponent>();
+		if (mesh && mesh->IsActive() && mesh->GetPrimitive())
 		{
-			if (!node || !node->IsActive()) return;
+			glUniform3fv(scu.color, 1, glm::value_ptr(current.activeGroup ? settings.outlineColor : otherColor));
+			glUniformMatrix4fv(scu.model, 1, GL_FALSE, glm::value_ptr(node->GetWorldMatrix()));
+			mesh->GetPrimitive()->Draw();
+		}
 
-			MeshComponent* mesh = node->GetComponent<MeshComponent>();
-			if (mesh && mesh->GetPrimitive())
-			{
-				glUniformMatrix4fv(scu.model, 1, GL_FALSE, glm::value_ptr(node->GetWorldMatrix()));
-				mesh->GetPrimitive()->Draw();
-			}
+		const std::vector<GameObject*>& children = node->GetChildren();
+		for (size_t i = children.size(); i > 0; --i)
+		{
+			stack.push({ children[i - 1], current.activeGroup || children[i - 1] == active });
+		}
+	}
 
-			for (GameObject* child : node->GetChildren())
-			{
-				drawOutlineRecursive(child);
-			}
-		};
-
-	drawOutlineRecursive(selected);
-
-	glEnable(GL_DEPTH_TEST);
+	// Restaurar estados previos de OpenGL
+	if (settings.cullFace) glEnable(GL_CULL_FACE);
+	if (settings.depthTest) glEnable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
 
 	glStencilMask(0xFF);
@@ -1177,10 +1447,12 @@ void Render::RenderGame()
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
 	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* gameCameraObj = scene ? scene->GetGameCameraObject() : nullptr;
-	CameraComponent* camera = (gameCameraObj && gameCameraObj->IsActive()) ? gameCameraObj->GetComponent<CameraComponent>() : nullptr;
+	// La cámara del display elegido (Display 1 = normalmente la Main Camera)
+	GameObject* gameCameraObj = scene ? scene->GetCameraForDisplay(gameDisplay) : nullptr;
+	CameraComponent* camera = gameCameraObj ? gameCameraObj->GetComponent<CameraComponent>() : nullptr;
 
-	// Si no hay Main Camera activa en la escena, dejamos el fondo limpio y salimos
+	// Si ninguna cámara dibuja en ese display, dejamos el fondo limpio y salimos
+	stats.game = CullingStats();
 	if (!camera)
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1207,70 +1479,13 @@ void Render::RenderGame()
 	glUniform1i(u.lighting, settings.lighting ? 1 : 0);
 	glUniform1i(u.texture, 0);
 
-	struct RenderItem {
-		GameObject* go;
-		glm::mat4 modelMatrix;
-		float distanceToCamera;
-	};
-
-	std::vector<RenderItem> opaqueItems;
-	std::vector<RenderItem> transparentItems;
-
-	std::function<void(GameObject*, const glm::mat4&)> collectItems = [&](GameObject* go, const glm::mat4& parentMatrix)
-		{
-			if (!go || !go->IsActive()) return;
-
-			glm::mat4 globalMatrix = parentMatrix;
-			if (auto t = go->GetComponent<TransformComponent>())
-			{
-				globalMatrix = parentMatrix * t->GetLocalModelMatrix();
-			}
-
-			if (go->GetComponent<MeshComponent>())
-			{
-				MaterialComponent* mat = go->GetComponent<MaterialComponent>();
-				bool isTransparent = mat ? mat->HasTransparentAlpha() : false;
-				glm::vec3 objPos = glm::vec3(globalMatrix[3]);
-				float dist = glm::length(cameraPos - objPos);
-
-				if (isTransparent) transparentItems.push_back({ go, globalMatrix, dist });
-				else opaqueItems.push_back({ go, globalMatrix, dist });
-			}
-
-			for (GameObject* child : go->GetChildren())
-			{
-				collectItems(child, globalMatrix);
-			}
-		};
-
-	if (scene->GetRoot())
-	{
-		collectItems(scene->GetRoot(), glm::mat4(1.0f));
-	}
-
-	std::sort(transparentItems.begin(), transparentItems.end(), [](const RenderItem& a, const RenderItem& b) {
-		return a.distanceToCamera > b.distanceToCamera;
-		});
+	stats.game = CollectVisibleObjects(projection * view, camera->frustumCulling);
 
 	// Desactivamos temporalmente el highlight de selección para no ensuciar el stencil en la vista Game
 	bool prevHighlight = settings.highlightSelection;
 	settings.highlightSelection = false;
 
-	glDepthMask(GL_TRUE);
-	for (const auto& item : opaqueItems)
-	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glDepthMask(GL_FALSE);
-	for (const auto& item : transparentItems)
-	{
-		DrawSingleGameObject(item.go, item.modelMatrix);
-	}
-	glDepthMask(GL_TRUE);
-	glDisable(GL_BLEND);
+	DrawObjects(visibleObjects, cameraPos);
 
 	settings.highlightSelection = prevHighlight;
 

@@ -18,7 +18,9 @@
     "sdl3",
     "devil",
     "assimp",
-    "tracy"
+    "tracy",
+    "imguizmo",
+    "nlohmann-json"
   ],
   "overrides": [
     {

@@ -4,6 +4,8 @@
 #include <glm/glm.hpp>
 #include "Vertex.h"
 
+
+
 // Datos geométricos de un triángulo (calculados una vez en Init) para visualizar normales por cara
 struct FaceData
 {

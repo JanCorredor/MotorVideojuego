@@ -1,72 +1,53 @@
 #include "ModuleUI.h"
+#include "EditorTheme.h"
+#include "EditorIcons.h"
+#include "EditorWidgets.h"
+#include "BrandLogo.h"
+#include "Version.h"
 #include "../Engine.h"
 #include "../Window/Window.h"
 #include "../Input/Input.h"
+
 #include "../Render/Render.h"
-#include "../Render/Texture/TextureManager.h"
 #include "../Render/Primitives/GeometryGenerator.h"
+
 #include "../Scene/Scene.h"
 #include "../Scene/GameObjects/GameObject.h"
 #include "../Scene/GameObjects/Components/TransformComponent.h"
-#include "../Scene/GameObjects/Components/MeshComponent.h"
-#include "../Scene/GameObjects/Components/MaterialComponent.h"
 #include "../Scene/GameObjects/Components/CameraComponent.h"
-#include "../Audio/Audio.h"
-
-#include <glm/gtc/type_ptr.hpp>
+#include "../ResourceManagement/ResourceManager.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_opengl3.h>
+#include <ImGuizmo.h>
+#include <imnodes.h>
 
 #include <SDL3/SDL.h>
 
 #include "../../Utils/Log.h"
-#include <algorithm>
-#include <cctype>
+#include "../FileSystem/FileSystem.h"
 #include <string>
 
-#include <functional>
-#include <cfloat>
+#include <cmath>
+#include <algorithm>
+
+#include <glm/gtc/matrix_transform.hpp>
+#include <filesystem>
 
 #ifdef _DEBUG
 	#include <tracy/Tracy.hpp>
 #endif
+
+using EditorWidgets::IconTooltip;
+using EditorWidgets::ToggleButton;
 
 namespace
 {
 	constexpr const char* REPO_URL_DOCS     = "https://github.com/JanCorredor/MotorVideojuego";
 	constexpr const char* REPO_URL_ISSUES   = "https://github.com/JanCorredor/MotorVideojuego/issues";
 	constexpr const char* REPO_URL_RELEASES = "https://github.com/JanCorredor/MotorVideojuego/releases";
-
-	// Helper para alinear etiquetas y campos vec3 uniformemente en tablas
-	bool DrawVec3Control(const char* label, glm::vec3& values, float speed = 0.1f)
-	{
-		ImGui::TableNextRow();
-		ImGui::TableSetColumnIndex(0);
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(label);
-
-		ImGui::TableSetColumnIndex(1);
-		ImGui::PushItemWidth(-1.0f);
-		std::string id = std::string("##") + label;
-		bool changed = ImGui::DragFloat3(id.c_str(), glm::value_ptr(values), speed);
-		ImGui::PopItemWidth();
-		return changed;
-	}
-
-	bool ContainsCaseInsensitive(const std::string& haystack, const std::string& needleLower)
-	{
-		if (needleLower.empty()) return true;
-		if (needleLower.size() > haystack.size()) return false;
-		auto it = std::search(
-			haystack.begin(), haystack.end(),
-			needleLower.begin(), needleLower.end(),
-			[](unsigned char a, unsigned char b) { return std::tolower(a) == b; }
-		);
-		return it != haystack.end();
-	}
 
 	void OpenWebURL(const char* url)
 	{
@@ -77,6 +58,35 @@ namespace
 		else
 		{
 			LOG("[UI] Abriendo navegador en: %s", url);
+		}
+	}
+
+	std::string ResolveProjectRootDirectory()
+	{
+		std::error_code ec;
+		std::filesystem::path assetsPath(FileSystem::ToDiskPath(FileSystem::ASSETS_DIR));
+		std::filesystem::path absAssets = std::filesystem::weakly_canonical(assetsPath, ec);
+		if (!ec && absAssets.has_parent_path())
+		{
+			return absAssets.parent_path().string();
+		}
+		std::filesystem::path cwd = std::filesystem::current_path(ec);
+		return cwd.string();
+	}
+
+	void OpenFolderInFileExplorer(const std::string& folderPath)
+	{
+		std::error_code ec;
+		std::filesystem::path absPath = std::filesystem::weakly_canonical(folderPath, ec);
+		std::string target = (!ec && !absPath.empty()) ? absPath.string() : folderPath;
+
+		if (!SDL_OpenURL(target.c_str()))
+		{
+			LOG_ERROR("[UI] No se pudo abrir el explorador de archivos en '%s': %s", target.c_str(), SDL_GetError());
+		}
+		else
+		{
+			LOG("[UI] Abriendo explorador de archivos en: %s", target.c_str());
 		}
 	}
 }
@@ -100,22 +110,22 @@ bool ModuleUI::Start()
 	// Setup Dear ImGui context
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
+	ImNodes::CreateContext();
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
+	// Sin navegación por teclado de ImGui: las flechas son de la Hierarchy (Tab entre campos sigue funcionando)
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;       // Enable Multi-Viewport / Platform Windows
+	// Las ventanas solo se mueven por su barra: arrastrar dentro de Scene es del gizmo y de la cámara
+	io.ConfigWindowsMoveFromTitleBarOnly = true;
 
-	// Setup Dear ImGui style
-	ImGui::StyleColorsDark();
+	// Layout de las ventanas por usuario y fuera del repo (io.IniFilename apunta a este string)
+	FileSystem::CreateDirectories(FileSystem::EDITOR_STATE_DIR);
+	layoutIniPath = FileSystem::ToDiskPath(FileSystem::Join(FileSystem::EDITOR_STATE_DIR, "layout.ini"));
+	io.IniFilename = layoutIniPath.c_str();
 
-	// When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
-	ImGuiStyle& style = ImGui::GetStyle();
-	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-	{
-		style.WindowRounding = 0.0f;
-		style.Colors[ImGuiCol_WindowBg].w = 1.0f;
-	}
+	EditorTheme::LoadFonts();
+	EditorTheme::ApplyUnityDark();
 
 	// Setup Platform/Renderer backends
 	ImGui_ImplSDL3_InitForOpenGL(Engine::GetInstance().window->GetWindow(), Engine::GetInstance().window->GetGLContext());
@@ -150,9 +160,13 @@ bool ModuleUI::PreUpdate()
 		io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 	}
 
+	// Tinte del modo Play (también en pausa), antes de empezar el frame
+	EditorTheme::SetPlayModeTint(!Engine::GetInstance().IsStopped());
+
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
+	ImGuizmo::BeginFrame();
 
 	return true;
 }
@@ -163,11 +177,15 @@ bool ModuleUI::Update(float dt)
 	ZoneScoped;
 #endif
 	(void)dt;
+	// Operaciones sobre assets pedidas el frame anterior (borrar, renombrar, reimportar...)
+	ProcessPendingAssetOperations();
+	TrackSceneChanges();
 	bool ret = DrawMainMenuBar();
+	DrawToolbar(); // antes del DockSpace: le quita su alto al área de trabajo
 
-	// Enable a DockSpace over the entire main viewport so windows can be docked properly
+	// DockSpace sobre todo el viewport principal (sin la X de cada grupo: las ventanas se cierran desde View)
 	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-	ImGuiID dockspace_id = ImGui::DockSpaceOverViewport(0, mainViewport);
+	ImGuiID dockspace_id = ImGui::DockSpaceOverViewport(ImGui::GetID("EditorDockSpace"), mainViewport, ImGuiDockNodeFlags_NoCloseButton);
 
 	// Disposición inicial fija mediante DockBuilder (se ejecuta la primera vez o al resetear)
 	static bool layoutInitialized = false;
@@ -180,27 +198,31 @@ bool ModuleUI::Update(float dt)
 			ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(dockspace_id, mainViewport->WorkSize);
 
+			// Inspector a la derecha a toda altura; abajo Resources, Console y Assets; Hierarchy a la izquierda; Scene y Game en pestañas
 			ImGuiID dock_main_id = dockspace_id;
-			ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.20f, nullptr, &dock_main_id);
-			ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.30f, nullptr, &dock_main_id);
-			//ImGuiID dock_right_down = ImGui::DockBuilderSplitNode(dock_right, ImGuiDir_Down, 0.45f, nullptr, &dock_right);
-			ImGuiID dock_down = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.30f, nullptr, &dock_main_id);
-			ImGuiID dock_game = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.50f, nullptr, &dock_main_id);
+			ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.24f, nullptr, &dock_main_id);
+			ImGuiID dock_down = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.34f, nullptr, &dock_main_id);
+			ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.24f, nullptr, &dock_main_id);
 
-			ImGui::DockBuilderDockWindow("Hierarchy", dock_left);
-			ImGui::DockBuilderDockWindow("Scene", dock_main_id);
-			ImGui::DockBuilderDockWindow("Game", dock_game);
-			ImGui::DockBuilderDockWindow("Console", dock_down);
-			ImGui::DockBuilderDockWindow("Inspector", dock_right);
-			ImGui::DockBuilderDockWindow("Configuration", dock_right);
+			// En cada grupo queda activa la última ventana acoplada (Scene, Assets e Inspector)
+			ImGui::DockBuilderDockWindow(EditorWindows::HIERARCHY, dock_left);
+			ImGui::DockBuilderDockWindow(EditorWindows::GAME, dock_main_id);
+			ImGui::DockBuilderDockWindow(EditorWindows::SCENE, dock_main_id);
+			ImGui::DockBuilderDockWindow(EditorWindows::RESOURCES, dock_down);
+			ImGui::DockBuilderDockWindow(EditorWindows::CONSOLE, dock_down);
+			ImGui::DockBuilderDockWindow(EditorWindows::ASSETS, dock_down);
+			ImGui::DockBuilderDockWindow(EditorWindows::CONFIGURATION, dock_right);
+			ImGui::DockBuilderDockWindow(EditorWindows::INSPECTOR, dock_right);
 
 			ImGui::DockBuilderFinish(dockspace_id);
+			showScene = showGame = showHierarchy = showInspector = showConsole = showConfiguration = showAssets = showResources = true;
 		}
 		layoutInitialized = true;
 		resetLayout = false;
 	}
 
 	sceneOrHierarchyFocused = false;
+	hierarchyFocused = false;
 
 	DrawScenePanel();
 	DrawGamePanel();
@@ -208,31 +230,105 @@ bool ModuleUI::Update(float dt)
 	DrawInspectorPanel();
 	DrawConfigurationPanel();
 	DrawConsolePanel();
+	DrawAssetsPanel();
+	DrawResourcesPanel();
 	DrawDepthBufferPanel();
 	DrawAboutPanel();
+	DrawSceneFileModals();
+	DrawAssetsPopups();
 
+	// Atajos de teclado globales para Escena (Ctrl+N, Ctrl+S, Ctrl+Shift+S, Ctrl+O) y Play (Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P)
+	if (!ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl)
+	{
+		Scene* scene = Engine::GetInstance().scene.get();
+		if (ImGui::IsKeyPressed(ImGuiKey_S, false))
+		{
+			if (ImGui::GetIO().KeyShift)
+			{
+				TriggerSaveSceneAs();
+			}
+			else
+			{
+				TriggerSaveScene();
+			}
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
+		{
+			if (ImGui::GetIO().KeyShift) undo.Redo();
+			else undo.Undo();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_F, false) && ImGui::GetIO().KeyShift)
+		{
+			AlignWithView();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_F, false) && ImGui::GetIO().KeyAlt)
+		{
+			MoveToView();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_Y, false))
+		{
+			undo.Redo();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_O, false))
+		{
+			RequestOpenLoadSceneModal();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
+		{
+			QueueAssetOperation(AssetOperation::Refresh, std::string());
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_N, false))
+		{
+			RequestNewSceneWithGuard();
+		}
+		else if (ImGui::IsKeyPressed(ImGuiKey_P, false))
+		{
+			Engine& eng = Engine::GetInstance();
+			if (ImGui::GetIO().KeyAlt)
+			{
+				eng.Step();
+			}
+			else if (ImGui::GetIO().KeyShift)
+			{
+				if (eng.IsPaused()) eng.Play();
+				else eng.Pause();
+			}
+			else if (eng.IsStopped())
+			{
+				eng.Play();
+			}
+			else
+			{
+				eng.Stop();
+			}
+		}
+	}
 
-	// Atajo de teclado: Ctrl+D para duplicar el GameObject seleccionado si Scene o Hierarchy tienen el foco
+	HandleToolShortcuts();
+
+	// Atajo de teclado: Ctrl+D para duplicar la selección si Scene o Hierarchy tienen el foco
 	if (sceneOrHierarchyFocused && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false))
 	{
 		Scene* scene = Engine::GetInstance().scene.get();
-		if (scene && scene->GetSelected())
+		if (scene && scene->HasSelection())
 		{
-			scene->DuplicateGameObject(scene->GetSelected());
+			undo.RecordSnapshot("Duplicar");
+			scene->DuplicateSelection();
 		}
 	}
 
-	// Atajo de teclado: Supr (Delete) para eliminar el GameObject seleccionado si Scene o Hierarchy tienen el foco
+	// Atajo de teclado: Supr (Delete) para eliminar la selección si Scene o Hierarchy tienen el foco
 	if (sceneOrHierarchyFocused && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete))
 	{
 		Scene* scene = Engine::GetInstance().scene.get();
-		if (scene && scene->GetSelected())
+		if (scene && scene->HasSelection())
 		{
-			scene->DestroyGameObject(scene->GetSelected());
+			undo.RecordSnapshot("Borrar");
+			scene->DestroySelection();
 		}
 	}
 
-	return ret;
+	return ret && !exitConfirmed;
 }
 
 bool ModuleUI::DrawMainMenuBar()
@@ -247,11 +343,91 @@ bool ModuleUI::DrawMainMenuBar()
 	{
 		if (ImGui::BeginMenu("File"))
 		{
+			Scene* scene = Engine::GetInstance().scene.get();
+
+			if (ImGui::MenuItem("New Scene", "Ctrl+N"))
+			{
+				RequestNewSceneWithGuard();
+			}
+
+			ImGui::Separator();
+
+			if (ImGui::MenuItem("Save Scene", "Ctrl+S"))
+			{
+				TriggerSaveScene();
+			}
+			if (ImGui::IsItemHovered() && scene)
+			{
+				if (scene->HasSavedScenePath())
+				{
+					ImGui::SetTooltip("Guardar cambios en: %s", scene->GetCurrentScenePath().c_str());
+				}
+				else
+				{
+					ImGui::SetTooltip("Escena aún sin guardar: se pedirá un nombre de archivo");
+				}
+			}
+
+			if (ImGui::MenuItem("Save Scene As...", "Ctrl+Shift+S"))
+			{
+				TriggerSaveSceneAs();
+			}
+
+			if (ImGui::MenuItem("Load Scene...", "Ctrl+O"))
+			{
+				RequestOpenLoadSceneModal();
+			}
+
+			if (ImGui::BeginMenu("Load Saved Scene"))
+			{
+				std::vector<std::string> savedScenes = FileSystem::ListSavedSceneFiles();
+				if (savedScenes.empty())
+				{
+					ImGui::TextDisabled("No hay escenas guardadas en Assets/Scenes");
+				}
+				else
+				{
+					for (size_t i = 0; i < savedScenes.size(); ++i)
+					{
+						std::filesystem::path sp(savedScenes[i]);
+						std::string label = sp.filename().string();
+						bool isCurrent = (scene && scene->GetCurrentScenePath() == savedScenes[i]);
+						if (ImGui::MenuItem(label.c_str(), nullptr, isCurrent))
+						{
+							RequestLoadSceneWithGuard(savedScenes[i]);
+						}
+					}
+				}
+				ImGui::EndMenu();
+			}
+
+			ImGui::Separator();
+
+			if (ImGui::MenuItem("Open Project in Explorer"))
+			{
+				OpenFolderInFileExplorer(ResolveProjectRootDirectory());
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Abrir la carpeta raíz del proyecto en el Explorador de Archivos");
+			}
+
+			ImGui::Separator();
+
 			if (ImGui::MenuItem("Exit", "Alt+F4"))
 			{
 				LOG("[UI] Solicitud de salida desde el menú File -> Exit");
-				continueRunning = false;
+				RequestExitWithGuard();
 			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Edit"))
+		{
+			const std::string undoLabel = undo.CanUndo() ? "Undo " + undo.GetUndoName() : std::string("Undo");
+			if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, undo.CanUndo())) undo.Undo();
+			const std::string redoLabel = undo.CanRedo() ? "Redo " + undo.GetRedoName() : std::string("Redo");
+			if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Y", false, undo.CanRedo())) undo.Redo();
 			ImGui::EndMenu();
 		}
 
@@ -262,6 +438,8 @@ bool ModuleUI::DrawMainMenuBar()
 			ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
 			ImGui::MenuItem("Inspector", nullptr, &showInspector);
 			ImGui::MenuItem("Console", nullptr, &showConsole);
+			ImGui::MenuItem("Assets", nullptr, &showAssets);
+			ImGui::MenuItem("Resources", nullptr, &showResources);
 			ImGui::MenuItem("Configuration", nullptr, &showConfiguration);
 			ImGui::Separator();
 
@@ -269,12 +447,11 @@ bool ModuleUI::DrawMainMenuBar()
 			if (render)
 			{
 				RenderSettings rs = render->GetSettings();
-				// Use a local bool for ImGui to manipulate directly
 				bool showDepth = rs.showDepthBuffer;
 				if (ImGui::MenuItem("Z-Buffer (Depth)", nullptr, &showDepth))
 				{
 					rs.showDepthBuffer = showDepth;
-					render->SetSettings(rs); // Force immediate update back to Engine
+					render->SetSettings(rs);
 				}
 			}
 
@@ -286,15 +463,33 @@ bool ModuleUI::DrawMainMenuBar()
 			ImGui::EndMenu();
 		}
 
+		if (ImGui::BeginMenu("Assets"))
+		{
+			if (ImGui::BeginMenu("Create"))
+			{
+				if (ImGui::MenuItem(ICON_FA_FOLDER "  Folder")) openNewFolderPopup = true;
+				ImGui::EndMenu();
+			}
+			if (ImGui::MenuItem("Show in Explorer")) RevealInExplorer(selectedAssetPath.empty() ? assetsCurrentFolder : selectedAssetPath);
+			ImGui::Separator();
+			if (ImGui::MenuItem("Refresh", "Ctrl+R")) QueueAssetOperation(AssetOperation::Refresh, std::string());
+			if (ImGui::MenuItem("Reimport", nullptr, false, !selectedAssetPath.empty() && ResourceManager::IsImportable(selectedAssetPath)))
+			{
+				QueueAssetOperation(AssetOperation::Reimport, selectedAssetPath);
+			}
+			ImGui::EndMenu();
+		}
+
 		if (ImGui::BeginMenu("GameObject"))
 		{
 			Scene* scene = Engine::GetInstance().scene.get();
-			GameObject* selectedObj = scene ? scene->GetSelected() : nullptr;
-			if (ImGui::MenuItem("Duplicate Selected", "Ctrl+D", false, selectedObj != nullptr))
+			const bool hasSelection = scene && scene->HasSelection();
+			if (ImGui::MenuItem("Duplicate Selected", "Ctrl+D", false, hasSelection))
 			{
-				if (scene && selectedObj)
+				if (hasSelection)
 				{
-					scene->DuplicateGameObject(selectedObj);
+					undo.RecordSnapshot("Duplicar");
+					scene->DuplicateSelection();
 				}
 			}
 			ImGui::Separator();
@@ -302,10 +497,24 @@ bool ModuleUI::DrawMainMenuBar()
 			{
 				if (scene)
 				{
+					undo.RecordSnapshot("Crear Empty");
 					GameObject* created = scene->CreateEmptyGameObject();
 					scene->SetSelected(created);
 				}
 			}
+			if (ImGui::MenuItem("Camera"))
+			{
+				if (scene)
+				{
+					undo.RecordSnapshot("Crear Camera");
+					GameObject* created = scene->CreateCamera();
+					scene->SetSelected(created);
+				}
+			}
+			ImGui::Separator();
+			if (ImGui::MenuItem("Align With View", "Ctrl+Shift+F", false, hasSelection)) AlignWithView();
+			if (ImGui::MenuItem("Move To View", "Ctrl+Alt+F", false, hasSelection)) MoveToView();
+			if (ImGui::MenuItem("Align View to Selected", nullptr, false, hasSelection)) AlignViewToSelected();
 			ImGui::SeparatorText("3D Primitives");
 			const PrimitiveType types[] = {
 				PrimitiveType::Cube,
@@ -320,6 +529,7 @@ bool ModuleUI::DrawMainMenuBar()
 				{
 					if (scene)
 					{
+						undo.RecordSnapshot(std::string("Crear ") + GeometryGenerator::GetName(type));
 						GameObject* created = scene->CreatePrimitive(type);
 						scene->SetSelected(created);
 					}
@@ -353,577 +563,235 @@ bool ModuleUI::DrawMainMenuBar()
 	return continueRunning;
 }
 
-void ModuleUI::DrawScenePanel()
+CameraComponent* ModuleUI::GetEditorCamera() const
 {
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	Render* render = Engine::GetInstance().render.get();
 	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* mainCamera = scene ? scene->GetMainCameraObject() : nullptr;
-	CameraComponent* camComp = mainCamera ? mainCamera->GetComponent<CameraComponent>() : nullptr;
-
-	if (!showScene)
-	{
-		if (render) render->SetViewportVisible(false);
-		if (camComp) camComp->SetViewportHovered(false);
-		return;
-	}
-
-	bool visible = ImGui::Begin("Scene", &showScene);
-	if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
-	{
-		sceneOrHierarchyFocused = true;
-	}
-
-	if (!visible)
-	{
-		if (render) render->SetViewportVisible(false);
-		if (camComp) camComp->SetViewportHovered(false);
-		ImGui::End();
-		return;
-	}
-
-	if (render) render->SetViewportVisible(true);
-
-	ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-	if (render && viewportSize.x > 0 && viewportSize.y > 0)
-	{
-		render->SetViewportSize((int)viewportSize.x, (int)viewportSize.y);
-	}
-
-	unsigned int sceneTexture = render ? render->GetSceneTexture() : 0;
-	bool imageHovered = false;
-	if (sceneTexture != 0 && viewportSize.x > 0 && viewportSize.y > 0)
-	{
-		ImVec2 cursorScreenPos = ImGui::GetCursorScreenPos();
-		ImGui::Image((ImTextureID)(intptr_t)sceneTexture, viewportSize, ImVec2(0, 1), ImVec2(1, 0));
-		imageHovered = ImGui::IsItemHovered();
-
-		Input* input = Engine::GetInstance().input.get();
-		bool altHeld = input && (input->GetKey(SDL_SCANCODE_LALT) == KEY_DOWN || input->GetKey(SDL_SCANCODE_LALT) == KEY_REPEAT);
-
-		// Selección por Raycast al hacer clic izquierdo sobre el viewport (sin Alt para no interferir con la órbita)
-		if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !altHeld && camComp)
-		{
-			ImVec2 mousePos = ImGui::GetMousePos();
-			float localMouseX = mousePos.x - cursorScreenPos.x;
-			float localMouseY = mousePos.y - cursorScreenPos.y;
-			camComp->PerformRaycast(localMouseX, localMouseY, viewportSize.x, viewportSize.y);
-		}
-	}
-
-	if (camComp)
-	{
-		bool mouseDisabledForCamera = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NoMouse) != 0;
-		if (camComp->IsControllingCamera())
-		{
-			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
-			camComp->SetViewportHovered(true);
-		}
-		else if (mouseDisabledForCamera)
-		{
-			camComp->SetViewportHovered(true);
-		}
-		else
-		{
-			camComp->SetViewportHovered(imageHovered || ImGui::IsWindowHovered());
-		}
-	}
-
-	ImGui::End();
+	GameObject* cameraObject = scene ? scene->GetEditorCameraObject() : nullptr;
+	return cameraObject ? cameraObject->GetComponent<CameraComponent>() : nullptr;
 }
 
-void ModuleUI::DrawGamePanel()
+namespace
 {
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	Render* render = Engine::GetInstance().render.get();
-
-	if (!showGame)
+	// Selección de primer nivel (Static incluidos: moverlos solo reconstruye el Octree)
+	std::vector<GameObject*> MovableSelection(Scene* scene)
 	{
-		if (render) render->SetGameViewportVisible(false);
-		return;
+		return scene->GetTopLevelSelection();
 	}
-
-	bool visible = ImGui::Begin("Game", &showGame);
-	if (!visible)
-	{
-		if (render) render->SetGameViewportVisible(false);
-		ImGui::End();
-		return;
-	}
-
-	if (render) render->SetGameViewportVisible(true);
-
-	Scene* scene = Engine::GetInstance().scene.get();
-	GameObject* gameCam = scene ? scene->GetGameCameraObject() : nullptr;
-
-	ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-	if (render && viewportSize.x > 0 && viewportSize.y > 0)
-	{
-		render->SetGameViewportSize((int)viewportSize.x, (int)viewportSize.y);
-	}
-
-	if (!gameCam || !gameCam->IsActive() || !gameCam->GetComponent<CameraComponent>())
-	{
-		ImGui::TextDisabled("Display 1: No cameras rendering.");
-		ImGui::End();
-		return;
-	}
-
-	unsigned int gameTexture = render ? render->GetGameTexture() : 0;
-	if (gameTexture != 0 && viewportSize.x > 0 && viewportSize.y > 0)
-	{
-		ImGui::Image((ImTextureID)(intptr_t)gameTexture, viewportSize, ImVec2(0, 1), ImVec2(1, 0));
-	}
-
-	ImGui::End();
 }
 
-void ModuleUI::DrawHierarchyPanel()
+void ModuleUI::AlignWithView()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const CameraComponent* camera = GetEditorCamera();
+	if (scene == nullptr || camera == nullptr) return;
+	const std::vector<GameObject*> objects = MovableSelection(scene);
+	if (objects.empty()) return;
+
+	// Posición y orientación de la vista: el -Z del objeto mira hacia donde mira la cámara
+	glm::mat4 viewWorld(1.0f);
+	viewWorld[0] = glm::vec4(camera->GetRight(), 0.0f);
+	viewWorld[1] = glm::vec4(camera->GetUp(), 0.0f);
+	viewWorld[2] = glm::vec4(-camera->GetFront(), 0.0f);
+	viewWorld[3] = glm::vec4(camera->GetEyePosition(), 1.0f);
+
+	undo.BeginTransform(objects, "Alinear con la vista");
+	for (GameObject* object : objects)
+	{
+		TransformComponent* transform = object->GetComponent<TransformComponent>();
+		if (transform == nullptr) continue;
+		const GameObject* parent = object->GetParent();
+		const glm::mat4 parentWorld = parent ? parent->GetWorldMatrix() : glm::mat4(1.0f);
+		const glm::mat4 world = viewWorld * glm::scale(glm::mat4(1.0f), transform->GetScale());
+		glm::vec3 position, rotation, newScale;
+		if (transform->DecomposeLocalMatrix(glm::inverse(parentWorld) * world, position, rotation, newScale))
+		{
+			transform->SetPosition(position);
+			transform->SetRotation(rotation);
+		}
+	}
+	undo.EndTransform();
+	for (GameObject* object : objects) scene->MarkSpacePartitioningDirty(object);
+}
+
+void ModuleUI::MoveToView()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const CameraComponent* camera = GetEditorCamera();
+	if (scene == nullptr || camera == nullptr) return;
+	const std::vector<GameObject*> objects = MovableSelection(scene);
+	if (objects.empty()) return;
+
+	undo.BeginTransform(objects, "Mover a la vista");
+	for (GameObject* object : objects)
+	{
+		TransformComponent* transform = object->GetComponent<TransformComponent>();
+		if (transform == nullptr) continue;
+		const GameObject* parent = object->GetParent();
+		const glm::mat4 parentWorld = parent ? parent->GetWorldMatrix() : glm::mat4(1.0f);
+		transform->SetPosition(glm::vec3(glm::inverse(parentWorld) * glm::vec4(camera->GetPivot(), 1.0f)));
+	}
+	undo.EndTransform();
+	for (GameObject* object : objects) scene->MarkSpacePartitioningDirty(object);
+}
+
+void ModuleUI::AlignViewToSelected()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	CameraComponent* camera = GetEditorCamera();
+	GameObject* active = scene ? scene->GetSelected() : nullptr;
+	if (camera == nullptr || active == nullptr) return;
+
+	// La cámara se pone donde está el objeto y mira hacia su -Z
+	const glm::mat4 world = active->GetWorldMatrix();
+	const glm::vec3 position = glm::vec3(world[3]);
+	const glm::vec3 axisZ = glm::vec3(world[2]);
+	if (glm::length(axisZ) < 1e-6f) return;
+	const glm::vec3 forward = -glm::normalize(axisZ);
+	camera->LookAtFrom(position, position + forward * std::max(camera->GetPivotDistance(), 1.0f));
+}
+
+void ModuleUI::TrackSceneChanges()
+{
+	Engine& eng = Engine::GetInstance();
+	if (Scene* scene = eng.scene.get())
+	{
+		if (scene->GetSceneLoadVersion() != lastSceneLoadVersion)
+		{
+			lastSceneLoadVersion = scene->GetSceneLoadVersion();
+			undo.Clear();
+		}
+	}
+	// Play no vacía el historial: durante el Play no se registra nada y Stop devuelve la escena de antes
+}
+
+// Barra bajo el menú: escena abierta a la izquierda, Play / Pause / Step en el centro, tiempos y layout a la derecha
+void ModuleUI::DrawToolbar()
 {
 #ifdef _DEBUG
 	ZoneScoped;
 #endif
 
-	if (!showHierarchy) return;
+	Engine& eng = Engine::GetInstance();
+	Scene* scene = eng.scene.get();
+	ImGuiViewport* viewport = ImGui::GetMainViewport();
+	const ImGuiStyle& style = ImGui::GetStyle();
+	const float buttonHeight = ImGui::GetFrameHeight() + 2.0f;
+	const float height = buttonHeight + 10.0f;
+	const SimulationState simState = eng.GetSimulationState();
 
-	if (ImGui::Begin("Hierarchy", &showHierarchy))
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorPalette::TOOLBAR_BG);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 5.0f));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+	if (ImGui::BeginViewportSideBar("##MainToolbar", viewport, ImGuiDir_Up, height, flags))
 	{
-		if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
-		{
-			sceneOrHierarchyFocused = true;
-		}
-
-		Scene* scene = Engine::GetInstance().scene.get();
-		GameObject* selected = scene ? scene->GetSelected() : nullptr;
-
+		// Izquierda: escena abierta, con * si tiene cambios sin guardar
 		if (scene)
 		{
-			GameObject* root = scene->GetRoot();
-			if (root)
-			{
-				const std::vector<GameObject*> rootChildren = root->GetChildren();
-				for (GameObject* child : rootChildren)
-				{
-					if (child && child->GetParent() == root)
-					{
-						DrawHierarchyNode(child, selected);
-					}
-				}
-			}
-		}
-
-		// Zona vacía inferior: soltar aquí reemparenta al nodo raíz de la escena
-		ImVec2 avail = ImGui::GetContentRegionAvail();
-		if (avail.y > 0.0f)
-		{
-			ImGui::Dummy(avail);
-			if (ImGui::BeginDragDropTarget())
-			{
-				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT"))
-				{
-					GameObject* droppedNode = *(GameObject**)payload->Data;
-					if (droppedNode && scene)
-					{
-						droppedNode->SetParent(scene->GetRoot());
-					}
-				}
-				ImGui::EndDragDropTarget();
-			}
-		}
-	}
-	ImGui::End();
-}
-
-void ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected)
-{
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	if (!node) return;
-
-	const bool hasChildren = !node->GetChildren().empty();
-
-	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;
-	if (selected == node)
-	{
-		flags |= ImGuiTreeNodeFlags_Selected;
-	}
-
-	if (!hasChildren)
-	{
-		flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-	}
-
-	if (!node->IsActive())
-	{
-		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
-	}
-
-	bool nodeOpen = ImGui::TreeNodeEx((void*)node, flags, "%s", node->GetName().c_str());
-
-	if (!node->IsActive())
-	{
-		ImGui::PopStyleColor();
-	}
-
-	// 1. Selección con clic izquierdo
-	if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-	{
-		if (Engine::GetInstance().scene)
-		{
-			Engine::GetInstance().scene->SetSelected(node);
-		}
-	}
-
-	// 2. Drag & Drop: Origen de arrastre
-	if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
-	{
-		ImGui::SetDragDropPayload("HIERARCHY_GAMEOBJECT", &node, sizeof(GameObject*));
-		ImGui::Text("Mover '%s'", node->GetName().c_str());
-		ImGui::EndDragDropSource();
-	}
-
-	// 3. Drag & Drop: Destino de soltado (reemparentar como hijo de 'node') //TODO: PASAR ESTO CON EL OTRO DROP
-	if (ImGui::BeginDragDropTarget())
-	{
-		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT"))
-		{
-			GameObject* droppedNode = *(GameObject**)payload->Data;
-			if (droppedNode && droppedNode != node)
-			{
-				droppedNode->SetParent(node);
-			}
-		}
-		ImGui::EndDragDropTarget();
-	}
-
-	// 4. Menú contextual con clic derecho
-	if (ImGui::BeginPopupContextItem())
-	{
-		Scene* scene = Engine::GetInstance().scene.get();
-
-		if (ImGui::MenuItem("Create Empty Child"))
-		{
-			if (scene)
-			{
-				GameObject* child = scene->CreateEmptyGameObject(node);
-				scene->SetSelected(child);
-			}
-		}
-		// Click Izquierdo en un objeto
-		if (ImGui::BeginMenu("Create Primitive Child"))
-		{
-			const PrimitiveType types[] = {
-				PrimitiveType::Cube,
-				PrimitiveType::Sphere,
-				PrimitiveType::Plane,
-				PrimitiveType::Cylinder,
-				PrimitiveType::Pyramid
-			};
-			for (PrimitiveType type : types)
-			{
-				if (ImGui::MenuItem(GeometryGenerator::GetName(type)))
-				{
-					if (scene)
-					{
-						GameObject* child = scene->CreatePrimitive(type, node);
-						scene->SetSelected(child);
-					}
-				}
-			}
-			ImGui::EndMenu();
-		}
-
-		if (ImGui::MenuItem("Duplicate", "Ctrl+D"))
-		{
-			if (scene)
-			{
-				scene->DuplicateGameObject(node);
-			}
-		}
-
-		ImGui::Separator();
-
-		if (ImGui::MenuItem("Delete", "Supr"))
-		{
-			if (scene)
-			{
-				scene->DestroyGameObject(node);
-			}
-		}
-
-		ImGui::EndPopup();
-	}
-
-	if (nodeOpen && hasChildren)
-	{
-		const std::vector<GameObject*> children = node->GetChildren();
-		for (GameObject* child : children)
-		{
-			if (child && child->GetParent() == node)
-			{
-				DrawHierarchyNode(child, selected);
-			}
-		}
-		ImGui::TreePop();
-	}
-}
-
-void ModuleUI::DrawInspectorPanel()
-{
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	if (!showInspector) return;
-
-	if (ImGui::Begin("Inspector", &showInspector))
-	{
-		Scene* scene = Engine::GetInstance().scene.get();
-		GameObject* selected = scene ? scene->GetSelected() : nullptr;
-
-		if (selected)
-		{
-			bool isActive = selected->IsActive();
-			if (ImGui::Checkbox("##ActiveGO", &isActive))
-			{
-				if (isActive) selected->Enable();
-				else selected->Disable();
-			}
+			ImGui::SetCursorPosY((height - ImGui::GetFontSize()) * 0.5f);
+			ImGui::TextColored(EditorPalette::ICON_SCENE, ICON_FA_CLAPPERBOARD);
 			ImGui::SameLine();
-
-			char nameBuf[128] = "";
-			strncpy_s(nameBuf, sizeof(nameBuf), selected->GetName().c_str(), _TRUNCATE);
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 68.0f);
-			if (ImGui::InputText("##GOName", nameBuf, sizeof(nameBuf), ImGuiInputTextFlags_EnterReturnsTrue))
+			ImGui::TextUnformatted(scene->GetSceneDisplayName().c_str());
+			if (scene->IsSceneDirty())
 			{
-				if (nameBuf[0] != '\0')
-				{
-					selected->SetName(nameBuf);
-				}
-			}
-
-			ImGui::Separator();
-
-			// =====================================================================
-			// 1. TRANSFORM COMPONENT
-			// =====================================================================
-			TransformComponent* transform = selected->GetComponent<TransformComponent>();
-			if (transform && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				if (ImGui::BeginTable("TransformTable", 2, ImGuiTableFlags_SizingFixedFit))
-				{
-					ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 75.0f);
-					ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
-
-					glm::vec3 pos = transform->GetPosition();
-					if (DrawVec3Control("Position", pos, 0.1f))
-					{
-						transform->SetPosition(pos);
-					}
-
-					glm::vec3 rot = transform->GetRotation();
-					if (DrawVec3Control("Rotation", rot, 1.0f))
-					{
-						transform->SetRotation(rot);
-					}
-
-					glm::vec3 scl = transform->GetScale();
-					if (DrawVec3Control("Scale", scl, 0.05f))
-					{
-						transform->SetScale(scl);
-					}
-
-					ImGui::EndTable();
-				}
-
-				if (ImGui::SmallButton("Reset Transform"))
-				{
-					transform->SetPosition(glm::vec3(0.0f));
-					transform->SetRotation(glm::vec3(0.0f));
-					transform->SetScale(glm::vec3(1.0f));
-				}
-			}
-
-			// =====================================================================
-			// 2. MESH COMPONENT
-			// =====================================================================
-			std::vector<MeshComponent*> meshesToInspect;
-			std::function<void(GameObject*)> collectMeshes = [&](GameObject* node)
-				{
-					if (!node) return;
-					if (MeshComponent* m = node->GetComponent<MeshComponent>())
-					{
-						if (m->GetPrimitive()) meshesToInspect.push_back(m);
-					}
-					for (GameObject* child : node->GetChildren())
-					{
-						collectMeshes(child);
-					}
-				};
-			collectMeshes(selected);
-
-			if (!meshesToInspect.empty() && ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				size_t totalVertices = 0;
-				size_t totalTriangles = 0;
-				size_t totalIndices = 0;
-				glm::vec3 bMin(FLT_MAX);
-				glm::vec3 bMax(-FLT_MAX);
-
-				for (MeshComponent* m : meshesToInspect)
-				{
-					const Primitive* prim = m->GetPrimitive();
-					if (prim)
-					{
-						totalVertices += prim->GetVertexCount();
-						totalTriangles += prim->GetTriangleCount();
-						totalIndices += prim->GetIndices().size();
-						bMin = glm::min(bMin, prim->GetBoundsMin());
-						bMax = glm::max(bMax, prim->GetBoundsMax());
-					}
-				}
-
-				if (meshesToInspect.size() > 1)
-				{
-					ImGui::BulletText("Sub-mallas (Partes): %zu", meshesToInspect.size());
-				}
-				ImGui::BulletText("Vértices: %zu", totalVertices);
-				ImGui::BulletText("Triángulos (Caras): %zu", totalTriangles);
-				ImGui::BulletText("Índices: %zu", totalIndices);
-				ImGui::BulletText("AABB Min: (%.2f, %.2f, %.2f)", bMin.x, bMin.y, bMin.z);
-				ImGui::BulletText("AABB Max: (%.2f, %.2f, %.2f)", bMax.x, bMax.y, bMax.z);
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Visualización de Normales");
-
-				Render* render = Engine::GetInstance().render.get();
-				if (render)
-				{
-					RenderSettings rs = render->GetSettings();
-					bool vertexNormals = (rs.normals == NormalsMode::Vertex || rs.normals == NormalsMode::Both);
-					bool faceNormals = (rs.normals == NormalsMode::Face || rs.normals == NormalsMode::Both);
-
-					bool changed = false;
-					changed |= ImGui::Checkbox("Mostrar Normales por Vértice (Amarillo)", &vertexNormals);
-					changed |= ImGui::Checkbox("Mostrar Normales por Cara (Cian)", &faceNormals);
-					changed |= ImGui::Checkbox("Aplicar a todos los objetos de la escena", &rs.normalsAllObjects);
-
-					if (changed)
-					{
-						if (vertexNormals && faceNormals) rs.normals = NormalsMode::Both;
-						else if (vertexNormals) rs.normals = NormalsMode::Vertex;
-						else if (faceNormals) rs.normals = NormalsMode::Face;
-						else rs.normals = NormalsMode::None;
-
-						render->SetSettings(rs);
-					}
-				}
-			}
-
-			// =====================================================================
-			// 3. MATERIAL / TEXTURE COMPONENT
-			// =====================================================================
-			std::vector<MaterialComponent*> materialsToInspect;
-			std::function<void(GameObject*)> collectMaterials = [&](GameObject* node)
-				{
-					if (!node) return;
-					if (MaterialComponent* m = node->GetComponent<MaterialComponent>())
-					{
-						materialsToInspect.push_back(m);
-					}
-					for (GameObject* child : node->GetChildren())
-					{
-						collectMaterials(child);
-					}
-				};
-			collectMaterials(selected);
-
-			if (!materialsToInspect.empty() && ImGui::CollapsingHeader("Texture & Material", ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				MaterialComponent* primaryMat = materialsToInspect[0];
-
-				glm::vec4 color = primaryMat->GetColor();
-				if (ImGui::ColorEdit4("Color Base (Alpha)", glm::value_ptr(color), ImGuiColorEditFlags_PickerHueWheel))
-				{
-					for (MaterialComponent* m : materialsToInspect)
-					{
-						m->SetColor(color);
-					}
-				}
-
-				ImGui::Spacing();
-				bool usingTexture = primaryMat->GetUseTexture();
-				if (ImGui::Checkbox("Usar Textura Difusa", &usingTexture))
-				{
-					for (MaterialComponent* m : materialsToInspect)
-					{
-						m->SetUseTexture(usingTexture);
-					}
-				}
-
-				bool usingChecker = primaryMat->GetUseCheckerboard();
-				if (ImGui::Checkbox("Textura Checkerboard (Blanco/Negro)", &usingChecker))
-				{
-					for (MaterialComponent* m : materialsToInspect)
-					{
-						m->SetUseCheckerboard(usingChecker);
-					}
-				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Datos de Textura");
-				const TextureInfo* texInfo = primaryMat->GetTexture();
-				if (texInfo)
-				{
-					ImGui::BulletText("Path: %s", texInfo->path.c_str());
-					ImGui::BulletText("Tamaño: %d x %d px", texInfo->width, texInfo->height);
-					ImGui::BulletText("OpenGL Texture ID: %u", texInfo->id);
-				}
-				else
-				{
-					ImGui::TextDisabled("Sin textura difusa asignada (arrastra un PNG/JPG/DDS a la ventana).");
-				}
-
-				unsigned int activeId = primaryMat->GetActiveTextureID();
-				if (activeId != 0)
-				{
-					ImGui::Spacing();
-					ImGui::TextDisabled("Vista previa activa:");
-					ImGui::Image((ImTextureID)(intptr_t)activeId, ImVec2(64, 64));
-				}
-			}
-
-			// =====================================================================
-			// 4. CAMERA COMPONENT (si el GameObject seleccionado es una cámara)
-			// =====================================================================
-			CameraComponent* cam = selected->GetComponent<CameraComponent>();
-			if (cam && ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				ImGui::SliderFloat("FOV (Grados)", &cam->fov, 10.0f, 120.0f, "%.1f");
-				ImGui::DragFloat("Near Plane", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
-				ImGui::DragFloat("Far Plane", &cam->farPlane, 1.0f, 10.0f, 1000.0f, "%.1f");
-
-				float speed = cam->GetMovementSpeed();
-				if (ImGui::SliderFloat("Velocidad", &speed, 0.5f, 30.0f, "%.1f"))
-				{
-					cam->SetMovementSpeed(speed);
-				}
+				ImGui::SameLine(0.0f, 2.0f);
+				ImGui::TextColored(EditorPalette::LEVEL_WARNING, "*");
+				ImGui::SetItemTooltip("Cambios sin guardar");
 			}
 		}
-		else
+
+		// Centro: Play / Pause / Step en posiciones absolutas (con SameLine el texto de la izquierda los descuadra)
+		const ImVec2 buttonSize(std::floor(buttonHeight * 1.45f), buttonHeight);
+		const float buttonGap = 1.0f;
+		const float groupWidth = buttonSize.x * 3.0f + buttonGap * 2.0f;
+		const float groupX = std::floor((ImGui::GetWindowWidth() - groupWidth) * 0.5f);
+		const float groupY = std::floor((height - buttonHeight) * 0.5f);
+		const auto placeButton = [&](int index)
 		{
-			ImGui::TextDisabled("Selecciona un GameObject en Hierarchy o en Scene para inspeccionar sus componentes.");
+			ImGui::SetCursorPos(ImVec2(groupX + index * (buttonSize.x + buttonGap), groupY));
+		};
+
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
+		ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.5f, 0.5f));
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2.0f);
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.20f, 0.20f, 1.0f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.28f, 0.28f, 0.28f, 1.0f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.33f, 0.33f, 0.33f, 1.0f));
+
+		// Play activo = en Play o en pausa; pulsarlo entonces hace Stop
+		const bool inPlay = (simState != SimulationState::Stopped);
+		placeButton(0);
+		if (ToggleButton(ICON_FA_PLAY "##Play", inPlay, buttonSize))
+		{
+			if (inPlay) eng.Stop();
+			else eng.Play();
+		}
+		IconTooltip(inPlay ? "Stop (Ctrl+P)" : "Play (Ctrl+P)");
+
+		// Pause con la escena parada empieza el Play en pausa
+		placeButton(1);
+		if (ToggleButton(ICON_FA_PAUSE "##Pause", simState == SimulationState::Paused, buttonSize))
+		{
+			if (simState == SimulationState::Paused) eng.Play();
+			else eng.Pause();
+		}
+		IconTooltip("Pause / Resume (Ctrl+Shift+P)");
+
+		placeButton(2);
+		ImGui::BeginDisabled(simState != SimulationState::Paused);
+		if (ImGui::Button(ICON_FA_FORWARD_STEP "##Step", buttonSize))
+		{
+			eng.Step();
+		}
+		ImGui::EndDisabled();
+		IconTooltip("Step: avanza un frame en pausa (Ctrl+Alt+P)");
+
+		ImGui::PopStyleColor(3);
+		ImGui::PopStyleVar(3);
+
+		// Derecha: cronómetros, escala de tiempo y menú de layout. Anchos fijos para que no bailen al cambiar los números
+		const char* layoutLabel = ICON_FA_TABLE_COLUMNS "  Layout  " ICON_FA_CARET_DOWN "##LayoutMenu";
+		const float editorWidth = ImGui::CalcTextSize(ICON_FA_CLOCK " Editor: 00000.00 s").x;
+		const float gameWidth = ImGui::CalcTextSize("Game: 00000.00 s").x;
+		const float sliderWidth = 75.0f;
+		const float layoutWidth = ImGui::CalcTextSize(layoutLabel, nullptr, true).x + style.FramePadding.x * 2.0f;
+		const float gap = style.ItemSpacing.x * 2.0f;
+		float x = ImGui::GetWindowWidth() - style.WindowPadding.x - layoutWidth - sliderWidth - gameWidth - editorWidth - gap * 3.0f;
+		const float rowY = std::floor((height - ImGui::GetFrameHeight()) * 0.5f);
+
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), ICON_FA_CLOCK " Editor: %.2f s", eng.GetEditorTimeSec());
+		x += editorWidth + gap;
+
+		const ImVec4 gameTimerColor = (simState == SimulationState::Playing) ? EditorPalette::STATE_PLAY
+			: ((simState == SimulationState::Paused) ? EditorPalette::STATE_PAUSE : style.Colors[ImGuiCol_TextDisabled]);
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(gameTimerColor, "Game: %.2f s", eng.GetGameTimeSec());
+		x += gameWidth + gap;
+
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		ImGui::SetNextItemWidth(sliderWidth);
+		float timeScale = eng.GetTimeScale();
+		if (ImGui::SliderFloat("##TimeScaleBar", &timeScale, 0.0f, 4.0f, "%.1fx"))
+		{
+			eng.SetTimeScale(timeScale);
+		}
+		IconTooltip("Time Scale del reloj de juego");
+		x += sliderWidth + gap;
+
+		ImGui::SetCursorPos(ImVec2(x, rowY));
+		if (ImGui::Button(layoutLabel)) ImGui::OpenPopup("LayoutPopup");
+		if (ImGui::BeginPopup("LayoutPopup"))
+		{
+			if (ImGui::MenuItem("Default")) resetLayout = true;
+			ImGui::EndPopup();
 		}
 	}
 	ImGui::End();
+	ImGui::PopStyleVar(2);
+	ImGui::PopStyleColor();
 }
 
 bool ModuleUI::PostUpdate()
@@ -939,11 +807,14 @@ bool ModuleUI::PostUpdate()
 bool ModuleUI::CleanUp()
 {
 	LOG("[ImGui] Apagando Dear ImGui y liberando recursos...");
+	ReleaseThumbnails();
+	copiedComponent.reset();
 	consoleViewCache.clear();
 	consoleViewCache.shrink_to_fit();
 
 	ImGui_ImplOpenGL3_Shutdown();
 	ImGui_ImplSDL3_Shutdown();
+	ImNodes::DestroyContext();
 	ImGui::DestroyContext();
 
 	return true;
@@ -970,741 +841,6 @@ void ModuleUI::RenderUI()
 	}
 }
 
-void ModuleUI::DrawConsolePanel()
-{
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	if (!showConsole) return;
-
-	if (!ImGui::Begin("Console", &showConsole))
-	{
-		ImGui::End();
-		return;
-	}
-
-	LogSystem& logSys = LogSystem::GetInstance();
-
-	// 1. Barra de herramientas superior
-	if (ImGui::Button("Clear"))
-	{
-		logSys.Clear();
-		selectedLogIndex = -1;
-		consoleFilterDirty = true;
-	}
-	ImGui::SameLine();
-
-	if (ImGui::Checkbox("Collapse", &collapseLogs))
-	{
-		consoleFilterDirty = true;
-	}
-	ImGui::SameLine();
-	ImGui::Checkbox("Auto-scroll", &autoScroll);
-	ImGui::SameLine();
-
-	// Filtro de búsqueda por texto
-	ImGui::SetNextItemWidth(160.0f);
-	if (ImGui::InputTextWithHint("##ConsoleSearch", "Buscar...", consoleFilter, sizeof(consoleFilter)))
-	{
-		consoleFilterDirty = true;
-	}
-	if (consoleFilter[0] != '\0')
-	{
-		ImGui::SameLine();
-		if (ImGui::SmallButton("x"))
-		{
-			consoleFilter[0] = '\0';
-			consoleFilterDirty = true;
-		}
-	}
-
-	ImGui::SameLine();
-	ImGui::Spacing();
-	ImGui::SameLine();
-
-	// Filtros por Categoría con Contadores
-	ImVec4 infoColor = showInfo ? ImVec4(0.35f, 0.75f, 1.0f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-	ImGui::PushStyleColor(ImGuiCol_Text, infoColor);
-	std::string infoLabel = "[i] Info (" + std::to_string(logSys.GetInfoCount()) + ")";
-	if (ImGui::SmallButton(infoLabel.c_str()))
-	{
-		showInfo = !showInfo;
-		consoleFilterDirty = true;
-	}
-	ImGui::PopStyleColor();
-	ImGui::SameLine();
-
-	ImVec4 warnColor = showWarnings ? ImVec4(1.0f, 0.82f, 0.25f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-	ImGui::PushStyleColor(ImGuiCol_Text, warnColor);
-	std::string warnLabel = "[!] Warn (" + std::to_string(logSys.GetWarningCount()) + ")";
-	if (ImGui::SmallButton(warnLabel.c_str()))
-	{
-		showWarnings = !showWarnings;
-		consoleFilterDirty = true;
-	}
-	ImGui::PopStyleColor();
-	ImGui::SameLine();
-
-	ImVec4 errColor = showErrors ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-	ImGui::PushStyleColor(ImGuiCol_Text, errColor);
-	std::string errLabel = "[X] Error (" + std::to_string(logSys.GetErrorCount()) + ")";
-	if (ImGui::SmallButton(errLabel.c_str()))
-	{
-		showErrors = !showErrors;
-		consoleFilterDirty = true;
-	}
-	ImGui::PopStyleColor();
-
-	ImGui::Separator();
-
-	// 2. Reconstruir la caché de índices visibles solo si cambió la revisión del LogSystem o los filtros
-	const uint64_t currentRev = logSys.GetRevision();
-	if (currentRev != lastConsoleRevision || consoleFilterDirty)
-	{
-		if (currentRev != lastConsoleRevision && autoScroll)
-		{
-			scrollToBottom = true;
-		}
-		lastConsoleRevision = currentRev;
-		consoleFilterDirty = false;
-
-		consoleViewCache.clear();
-		std::string searchLower = consoleFilter;
-		std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(),
-			[](unsigned char c) { return (char)std::tolower(c); });
-
-		std::string prevText;
-		LogType prevType = LogType::Info;
-
-		logSys.ForEach([&](int index, const LogEntry& entry)
-		{
-			if (entry.type == LogType::Info && !showInfo) return;
-			if (entry.type == LogType::Warning && !showWarnings) return;
-			if (entry.type == LogType::Error && !showErrors) return;
-			if (!ContainsCaseInsensitive(entry.text, searchLower)) return;
-
-			if (collapseLogs && !consoleViewCache.empty() && entry.type == prevType && entry.text == prevText)
-			{
-				consoleViewCache.back().collapsedCount++;
-				return;
-			}
-
-			consoleViewCache.push_back({ index, 1 });
-			prevText = entry.text;
-			prevType = entry.type;
-		});
-	}
-
-	// 3. Región de lista y panel de detalles inferior
-	LogEntry selectedEntry;
-	const bool hasSelectedEntry = (selectedLogIndex >= 0) && logSys.GetEntry(selectedLogIndex, selectedEntry);
-	if (!hasSelectedEntry)
-	{
-		selectedLogIndex = -1;
-	}
-
-	float detailsHeight = hasSelectedEntry ? 95.0f : 0.0f;
-	float listHeight = ImGui::GetContentRegionAvail().y - detailsHeight;
-	if (detailsHeight > 0.0f) listHeight -= ImGui::GetStyle().ItemSpacing.y;
-
-	ImGui::BeginChild("LogScrollRegion", ImVec2(0, listHeight), false, ImGuiWindowFlags_HorizontalScrollbar);
-
-	LogEntry entry;
-	for (size_t viewIdx = 0; viewIdx < consoleViewCache.size(); ++viewIdx)
-	{
-		const ConsoleDisplayItem& item = consoleViewCache[viewIdx];
-		if (!logSys.GetEntry(item.logIndex, entry)) continue;
-
-		ImVec4 textColor;
-		const char* typeTag = "[INFO]";
-		switch (entry.type)
-		{
-		case LogType::Info:
-			textColor = ImVec4(0.85f, 0.85f, 0.85f, 1.0f);
-			typeTag = "[INFO]";
-			break;
-		case LogType::Warning:
-			textColor = ImVec4(1.0f, 0.82f, 0.25f, 1.0f);
-			typeTag = "[WARN]";
-			break;
-		case LogType::Error:
-			textColor = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
-			typeTag = "[ERR ]";
-			break;
-		}
-
-		ImGui::PushID(item.logIndex);
-
-		bool isSelected = (selectedLogIndex == item.logIndex);
-
-		ImGui::TextDisabled("[%s]", entry.timestamp.c_str());
-		ImGui::SameLine();
-
-		ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-		ImGui::TextUnformatted(typeTag);
-		ImGui::PopStyleColor();
-		ImGui::SameLine();
-
-		if (collapseLogs && item.collapsedCount > 1)
-		{
-			ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.4f, 1.0f), "[x%d]", item.collapsedCount);
-			ImGui::SameLine();
-		}
-
-		if (ImGui::Selectable(entry.text.c_str(), isSelected))
-		{
-			selectedLogIndex = isSelected ? -1 : item.logIndex;
-		}
-
-		ImGui::PopID();
-	}
-
-	if (scrollToBottom || (autoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()))
-	{
-		ImGui::SetScrollHereY(1.0f);
-		scrollToBottom = false;
-	}
-
-	ImGui::EndChild();
-
-	// 4. Panel inferior de detalle del mensaje seleccionado
-	if (hasSelectedEntry)
-	{
-		ImGui::Separator();
-		ImGui::BeginChild("LogDetailsRegion", ImVec2(0, detailsHeight), true);
-
-		ImGui::TextDisabled("Detalle:");
-		ImGui::SameLine();
-		if (ImGui::SmallButton("Copiar Mensaje"))
-		{
-			std::string fullText = "[" + selectedEntry.timestamp + "] " + selectedEntry.text;
-			if (!selectedEntry.file.empty()) fullText += " (" + selectedEntry.file + ":" + std::to_string(selectedEntry.line) + ")";
-			ImGui::SetClipboardText(fullText.c_str());
-		}
-		ImGui::SameLine();
-		if (ImGui::SmallButton("Cerrar Detalle"))
-		{
-			selectedLogIndex = -1;
-		}
-
-		if (!selectedEntry.file.empty())
-		{
-			ImGui::SameLine();
-			ImGui::TextDisabled("| Origen: %s:%d", selectedEntry.file.c_str(), selectedEntry.line);
-		}
-
-		ImGui::TextWrapped("%s", selectedEntry.text.c_str());
-
-		ImGui::EndChild();
-	}
-
-	ImGui::End();
-}
-
-void ModuleUI::DrawConfigurationPanel()
-{
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
-	if (!showConfiguration) return;
-
-	if (ImGui::Begin("Configuration", &showConfiguration))
-	{
-		if (ImGui::BeginTabBar("ConfigurationTabBar", ImGuiTabBarFlags_None))
-		{
-			// =========================================================================
-			// MONITORIZACIÓN DEL RENDIMIENTO (APPLICATION)
-			// =========================================================================
-			if (ImGui::BeginTabItem("Application"))
-			{
-				const auto& perf = Engine::GetInstance().GetPerformanceData();
-
-				ImGui::Text("Motor: Motor Videojuego 3D");
-				ImGui::BulletText("Tiempo Activo (Uptime): %.1f s", perf.uptimeSeconds);
-				ImGui::BulletText("Frames Totales: %zu", perf.totalFrames);
-				ImGui::BulletText("Consumo RAM del Proceso: %zu MB (Pico: %zu MB)", perf.processMemoryMB, perf.processPeakMemoryMB);
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Control de Framerate");
-
-				int targetFps = Engine::GetInstance().GetTargetFrameRate();
-				if (ImGui::SliderInt("Límite FPS (0=Ilimitado)", &targetFps, 0, 240))
-				{
-					Engine::GetInstance().SetTargetFrameRate(targetFps);
-				}
-
-				bool vsync = Engine::GetInstance().render->GetVSync();
-				if (ImGui::Checkbox("V-Sync (Sincronización Vertical)", &vsync))
-				{
-					Engine::GetInstance().render->SetVSync(vsync);
-				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Gráficos de Rendimiento en Tiempo Real");
-
-				char fpsOverlay[128];
-				sprintf_s(fpsOverlay, sizeof(fpsOverlay), "FPS: %.1f (Min: %.1f, Max: %.1f, Med: %.1f)",
-					perf.currentFps, perf.minFps, perf.maxFps, perf.avgFps);
-				ImGui::PlotLines("##FPSGraph", perf.fpsHistory, (int)PerformanceData::HISTORY_CAPACITY,
-					(int)perf.historyIndex, fpsOverlay, 0.0f, 140.0f, ImVec2(0, 80));
-
-				char msOverlay[128];
-				sprintf_s(msOverlay, sizeof(msOverlay), "Frame Time: %.2f ms (Min: %.2f, Max: %.2f, Med: %.2f)",
-					perf.currentMs, perf.minMs, perf.maxMs, perf.avgMs);
-				ImGui::PlotLines("##MSGraph", perf.msHistory, (int)PerformanceData::HISTORY_CAPACITY,
-					(int)perf.historyIndex, msOverlay, 0.0f, 35.0f, ImVec2(0, 80));
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Resumen Estadístico");
-
-				if (ImGui::BeginTable("PerfMetricsSummary", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
-				{
-					ImGui::TableSetupColumn("Métrica");
-					ImGui::TableSetupColumn("Mínimo");
-					ImGui::TableSetupColumn("Actual");
-					ImGui::TableSetupColumn("Máximo");
-					ImGui::TableHeadersRow();
-
-					ImGui::TableNextRow();
-					ImGui::TableSetColumnIndex(0); ImGui::Text("FPS");
-					ImGui::TableSetColumnIndex(1); ImGui::Text("%.1f", perf.minFps);
-					ImGui::TableSetColumnIndex(2); ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.4f, 1.0f), "%.1f", perf.currentFps);
-					ImGui::TableSetColumnIndex(3); ImGui::Text("%.1f", perf.maxFps);
-
-					ImGui::TableNextRow();
-					ImGui::TableSetColumnIndex(0); ImGui::Text("Tiempo Frame (ms)");
-					ImGui::TableSetColumnIndex(1); ImGui::Text("%.2f ms", perf.minMs);
-					ImGui::TableSetColumnIndex(2); ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "%.2f ms", perf.currentMs);
-					ImGui::TableSetColumnIndex(3); ImGui::Text("%.2f ms", perf.maxMs);
-
-					ImGui::EndTable();
-				}
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DEL MÓDULO WINDOW
-			// =========================================================================
-			if (ImGui::BeginTabItem("Window"))
-			{
-				auto win = Engine::GetInstance().window;
-				const int curW = win->GetWidth();
-				const int curH = win->GetHeight();
-
-				ImGui::SeparatorText("Propiedades en Tiempo Real");
-
-				bool applyTitle = false;
-				if (ImGui::InputText("Título", windowTitleBuffer, sizeof(windowTitleBuffer), ImGuiInputTextFlags_EnterReturnsTrue))
-				{
-					applyTitle = true;
-				}
-				ImGui::SameLine();
-				if (ImGui::Button("Aplicar Título"))
-				{
-					applyTitle = true;
-				}
-				if (applyTitle && windowTitleBuffer[0] != '\0')
-				{
-					win->SetTitle(windowTitleBuffer);
-				}
-
-				// Modificación 100% reactiva del tamaño de ventana (sin botones intermedios)
-				int w = curW;
-				int h = curH;
-				bool sizeChanged = false;
-				sizeChanged |= ImGui::DragInt("Ancho (px)", &w, 2.0f, Window::MIN_WIDTH, 3840);
-				sizeChanged |= ImGui::DragInt("Alto (px)", &h, 2.0f, Window::MIN_HEIGHT, 2160);
-				if (sizeChanged)
-				{
-					win->SetSize(w, h);
-				}
-
-				ImGui::Spacing();
-				bool isFull = win->IsFullscreen();
-				if (ImGui::Checkbox("Pantalla Completa (Fullscreen)", &isFull))
-				{
-					win->SetFullscreen(isFull);
-				}
-
-				bool isRes = win->IsResizable();
-				if (ImGui::Checkbox("Ventana Redimensionable (Resizable)", &isRes))
-				{
-					win->SetResizable(isRes);
-				}
-
-				bool isBrd = win->IsBorderless();
-				if (ImGui::Checkbox("Sin Bordes (Borderless)", &isBrd))
-				{
-					win->SetBorderless(isBrd);
-				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Parámetros de Contexto [Requiere Reinicio]");
-				ImGui::TextDisabled("• API Gráfica: OpenGL 4.6 Core Profile");
-				ImGui::TextDisabled("• Doble Búfer (Double Buffer): Habilitado");
-				ImGui::TextDisabled("• Profundidad Z-Buffer: 24 bits | Stencil: 8 bits");
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DEL MÓDULO RENDERER (Única fuente de verdad)
-			// =========================================================================
-			if (ImGui::BeginTabItem("Renderer"))
-			{
-				auto rnd = Engine::GetInstance().render;
-				RenderSettings rs = rnd->GetSettings();
-				bool settingsChanged = false;
-
-				ImGui::SeparatorText("Pipeline OpenGL en Tiempo Real");
-				settingsChanged |= ImGui::Checkbox("Depth Test (GL_DEPTH_TEST)", &rs.depthTest);
-				settingsChanged |= ImGui::Checkbox("Face Culling (GL_CULL_FACE)", &rs.cullFace);
-				settingsChanged |= ImGui::Checkbox("Iluminación Direccional (Shader Lighting)", &rs.lighting);
-				settingsChanged |= ImGui::Checkbox("Modo Wireframe (GL_LINE)", &rs.wireframe);
-				settingsChanged |= ImGui::Checkbox("Resaltar Selección", &rs.highlightSelection);
-
-				// ColorEdit para seleccionar el color del outline en tiempo real
-				if (rs.highlightSelection)
-				{
-					ImGui::Indent();
-					settingsChanged |= ImGui::ColorEdit3("Color del Outline", glm::value_ptr(rs.outlineColor), ImGuiColorEditFlags_PickerHueWheel);
-					ImGui::Unindent();
-				}
-
-				bool showDepth = rs.showDepthBuffer;
-				if (ImGui::Checkbox("Show Z-Buffer Window", &showDepth))
-				{
-					rs.showDepthBuffer = showDepth;
-					rnd->SetSettings(rs);
-				}
-
-				// Subapartado para Grid y Central Axis
-				ImGui::Spacing();
-				ImGui::SeparatorText("Grid & Origin Axis");
-				settingsChanged |= ImGui::Checkbox("Mostrar Rejilla (Plano XZ)", &rs.showGrid);
-				settingsChanged |= ImGui::Checkbox("Mostrar Ejes Centrales (X: Rojo, Y: Verde, Z: Azul)", &rs.showAxis);
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Depuración de Normales");
-				static const char* normalModes[] = {
-					"Desactivado",
-					"Por Vértice (Amarillo)",
-					"Por Cara / Triángulo (Cian)",
-					"Ambos (Vértice + Cara)"
-				};
-				int currentNormalsMode = (int)rs.normals;
-				if (ImGui::Combo("Modo Normales", &currentNormalsMode, normalModes, IM_ARRAYSIZE(normalModes)))
-				{
-					rs.normals = (NormalsMode)currentNormalsMode;
-					settingsChanged = true;
-				}
-				settingsChanged |= ImGui::Checkbox("Mostrar normales en toda la escena", &rs.normalsAllObjects);
-
-				if (settingsChanged)
-				{
-					rnd->SetSettings(rs);
-				}
-
-				ImGui::Spacing();
-				SDL_Color bg = rnd->GetBackgroundColor();
-				float bgFloat[3] = { bg.r / 255.0f, bg.g / 255.0f, bg.b / 255.0f };
-				if (ImGui::ColorEdit3("Color de Fondo (Clear Color)", bgFloat, ImGuiColorEditFlags_PickerHueWheel))
-				{
-					SDL_Color newBg = {
-						(Uint8)(bgFloat[0] * 255.0f),
-						(Uint8)(bgFloat[1] * 255.0f),
-						(Uint8)(bgFloat[2] * 255.0f),
-						255
-					};
-					rnd->SetBackgroundColor(newBg);
-				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Estado del Framebuffer (FBO)");
-				ImGui::BulletText("Resolución Viewport: %d x %d px", rnd->GetViewportWidth(), rnd->GetViewportHeight());
-				ImGui::BulletText("ID Framebuffer (FBO): %u", rnd->GetFramebufferID());
-				ImGui::BulletText("ID Textura Color: %u", rnd->GetSceneTexture());
-				ImGui::BulletText("ID Renderbuffer (RBO): %u", rnd->GetRboID());
-				ImGui::BulletText("Estado OpenGL: %s", rnd->IsFramebufferComplete() ? "GL_FRAMEBUFFER_COMPLETE" : "INCOMPLETO");
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DE CÁMARA DE EDITOR (CAMERA)
-			// =========================================================================
-			if (ImGui::BeginTabItem("Camera"))
-			{
-				Scene* scene = Engine::GetInstance().scene.get();
-				GameObject* camObj = scene ? scene->GetMainCameraObject() : nullptr;
-				CameraComponent* cam = camObj ? camObj->GetComponent<CameraComponent>() : nullptr;
-				TransformComponent* camTrans = camObj ? camObj->GetComponent<TransformComponent>() : nullptr;
-
-				if (cam && camTrans)
-				{
-					ImGui::SeparatorText("Parámetros de Proyección");
-					ImGui::SliderFloat("Campo de Visión (FOV)", &cam->fov, 10.0f, 120.0f, "%.1f deg");
-					ImGui::DragFloat("Plano Cercano (Near)", &cam->nearPlane, 0.01f, 0.01f, 10.0f, "%.2f");
-					ImGui::DragFloat("Plano Lejano (Far)", &cam->farPlane, 1.0f, 10.0f, 2000.0f, "%.1f");
-
-					ImGui::Spacing();
-					ImGui::SeparatorText("Navegación y Control");
-					glm::vec3 pos = camTrans->GetPosition();
-					if (ImGui::DragFloat3("Posición Cámara", glm::value_ptr(pos), 0.1f))
-					{
-						camTrans->SetPosition(pos);
-					}
-
-					float speed = cam->GetMovementSpeed();
-					if (ImGui::SliderFloat("Velocidad Movimiento", &speed, 0.5f, 30.0f, "%.1f u/s"))
-					{
-						cam->SetMovementSpeed(speed);
-					}
-
-					float sens = cam->GetMouseSensitivity();
-					if (ImGui::SliderFloat("Sensibilidad Ratón", &sens, 0.01f, 1.0f, "%.2f"))
-					{
-						cam->SetMouseSensitivity(sens);
-					}
-
-					float orbitDist = cam->GetOrbitDistance();
-					if (ImGui::SliderFloat("Distancia de Órbita", &orbitDist, 1.0f, 30.0f, "%.1f"))
-					{
-						cam->SetOrbitDistance(orbitDist);
-					}
-
-					if (ImGui::Button("Restablecer Cámara"))
-					{
-						cam->ResetCamera();
-					}
-					if (scene && scene->GetSelected())
-					{
-						ImGui::SameLine();
-						if (ImGui::Button("Enfocar Seleccionado (F)"))
-						{
-							cam->FocusOnObject(scene->GetSelected());
-						}
-					}
-				}
-				else
-				{
-					ImGui::TextDisabled("No hay cámara activa en la escena.");
-				}
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DEL MÓDULO INPUT
-			// =========================================================================
-			if (ImGui::BeginTabItem("Input"))
-			{
-				auto inp = Engine::GetInstance().input;
-
-				ImGui::SeparatorText("Ratón (Mouse)");
-				ImGui::BulletText("Posición Pantalla: (%d, %d)", inp->GetMouseX(), inp->GetMouseY());
-				ImGui::BulletText("Movimiento Delta: (%d, %d)", inp->GetMouseMotionX(), inp->GetMouseMotionY());
-				ImGui::BulletText("Rueda / Scroll Delta: %.2f", inp->GetMouseScrollDelta());
-
-				ImGui::Spacing();
-				ImGui::Text("Botones del Ratón:");
-				ImGui::SameLine();
-				auto drawButtonBadge = [](const char* name, bool pressed) {
-					if (pressed) {
-						ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.3f, 1.0f));
-						ImGui::SmallButton(name);
-						ImGui::PopStyleColor();
-					} else {
-						ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.2f, 0.2f, 1.0f));
-						ImGui::SmallButton(name);
-						ImGui::PopStyleColor();
-					}
-					ImGui::SameLine();
-				};
-
-				drawButtonBadge("Izquierdo", inp->GetMouseButton(1) == KEY_REPEAT || inp->GetMouseButton(1) == KEY_DOWN);
-				drawButtonBadge("Central", inp->GetMouseButton(2) == KEY_REPEAT || inp->GetMouseButton(2) == KEY_DOWN);
-				drawButtonBadge("Derecho", inp->GetMouseButton(3) == KEY_REPEAT || inp->GetMouseButton(3) == KEY_DOWN);
-				ImGui::NewLine();
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Mando / Gamepad");
-				bool gpConnected = inp->IsGamepadConnected();
-				ImGui::BulletText("Estado: %s", gpConnected ? "Conectado" : "No detectado");
-				if (gpConnected)
-				{
-					ImGui::BulletText("Stick Izquierdo: (%.2f, %.2f)",
-						inp->GetGamepadAxis(GAMEPAD_AXIS_LSTICK_X), inp->GetGamepadAxis(GAMEPAD_AXIS_LSTICK_Y));
-					ImGui::BulletText("Stick Derecho: (%.2f, %.2f)",
-						inp->GetGamepadAxis(GAMEPAD_AXIS_RSTICK_X), inp->GetGamepadAxis(GAMEPAD_AXIS_RSTICK_Y));
-					ImGui::BulletText("Gatillos (LT / RT): (%.2f / %.2f)",
-						inp->GetGamepadAxis(GAMEPAD_AXIS_LT), inp->GetGamepadAxis(GAMEPAD_AXIS_RT));
-				}
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DEL MÓDULO TEXTURES (DEVIL / OPENGL)
-			// =========================================================================
-			if (ImGui::BeginTabItem("Textures"))
-			{
-				const auto& hw = Engine::GetInstance().GetHardwareMetrics();
-				TextureManager* texMgr = Engine::GetInstance().textures.get();
-
-				ImGui::SeparatorText("Subsistema DevIL & Caché GPU");
-				ImGui::BulletText("Librería de Carga: Developer's Image Library (DevIL v%s)", hw.devilVersion.c_str());
-				ImGui::BulletText("Formatos Compatibles: PNG, JPG, JPEG, DDS, TGA, BMP");
-				if (texMgr)
-				{
-					ImGui::BulletText("Texturas en Caché VRAM: %zu (+1 Checkerboard procedural)", texMgr->GetLoadedCount());
-				}
-
-				if (texMgr)
-				{
-					ImGui::Spacing();
-					ImGui::SeparatorText("Parámetros de Muestreo OpenGL (Tiempo Real)");
-
-					TextureSettings ts = texMgr->GetSettings();
-					bool texChanged = false;
-
-					static const char* minFilters[] = {
-						"GL_LINEAR_MIPMAP_LINEAR (Trilineal)",
-						"GL_LINEAR (Bilineal)",
-						"GL_NEAREST (Vecino más cercano)"
-					};
-					texChanged |= ImGui::Combo("Filtro Minificación", &ts.minFilter, minFilters, IM_ARRAYSIZE(minFilters));
-
-					static const char* magFilters[] = {
-						"GL_LINEAR (Suave)",
-						"GL_NEAREST (Pixelado)"
-					};
-					texChanged |= ImGui::Combo("Filtro Magnificación", &ts.magFilter, magFilters, IM_ARRAYSIZE(magFilters));
-
-					static const char* wrapModes[] = {
-						"GL_REPEAT (Repetición)",
-						"GL_CLAMP_TO_EDGE (Abrazar bordes)",
-						"GL_MIRRORED_REPEAT (Espejado)"
-					};
-					texChanged |= ImGui::Combo("Modo Wrap (S/T)", &ts.wrapMode, wrapModes, IM_ARRAYSIZE(wrapModes));
-
-					if (texChanged)
-					{
-						texMgr->SetSettings(ts);
-					}
-				}
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// CONFIGURACIÓN DEL MÓDULO AUDIO
-			// =========================================================================
-			if (ImGui::BeginTabItem("Audio"))
-			{
-				auto aud = Engine::GetInstance().audio;
-
-				ImGui::SeparatorText("Volúmenes Maestros en Tiempo Real");
-
-				float musicVol = aud->GetMusicVolume();
-				if (ImGui::SliderFloat("Volumen Música", &musicVol, 0.0f, 1.0f, "%.2f (%.0f%%)"))
-				{
-					aud->SetMusicVolume(musicVol);
-				}
-
-				float sfxVol = aud->GetSFXVolume();
-				if (ImGui::SliderFloat("Volumen Efectos (SFX)", &sfxVol, 0.0f, 1.0f, "%.2f (%.0f%%)"))
-				{
-					aud->SetSFXVolume(sfxVol);
-				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Dispositivo de Salida de Audio");
-				ImGui::BulletText("Driver de Audio: SDL3 Audio Subsystem");
-				ImGui::BulletText("Estado: Inicializado correctamente");
-
-				ImGui::EndTabItem();
-			}
-
-			// =========================================================================
-			// 8. INFORMACIÓN DEL SISTEMA, HARDWARE Y VERSIONES (Cacheadas)
-			// =========================================================================
-			if (ImGui::BeginTabItem("Hardware"))
-			{
-				const auto& hw = Engine::GetInstance().GetHardwareMetrics();
-				const auto& perf = Engine::GetInstance().GetPerformanceData();
-
-				// CPU
-				ImGui::SeparatorText("Procesador (CPU)");
-				ImGui::BulletText("Núcleos Lógicos: %d", hw.cpuCores);
-				ImGui::BulletText("Memoria RAM del Sistema: %d MB (%.1f GB)", hw.systemRamMB, hw.systemRamMB / 1024.0f);
-				ImGui::BulletText("Tamaño Línea Caché L1/L2: %d bytes", hw.cpuCacheLineSize);
-
-				ImGui::Text("Conjuntos de Instrucciones:");
-				ImGui::SameLine();
-				auto drawInstructionBadge = [](const char* name, bool supported) {
-					if (supported) {
-						ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.4f, 1.0f), "[%s]", name);
-						ImGui::SameLine();
-					}
-				};
-				drawInstructionBadge("AVX", hw.hasAVX);
-				drawInstructionBadge("AVX2", hw.hasAVX2);
-				drawInstructionBadge("AVX512", hw.hasAVX512);
-				drawInstructionBadge("SSE", hw.hasSSE);
-				drawInstructionBadge("SSE2", hw.hasSSE2);
-				drawInstructionBadge("SSE3", hw.hasSSE3);
-				drawInstructionBadge("SSE4.1", hw.hasSSE41);
-				drawInstructionBadge("SSE4.2", hw.hasSSE42);
-				ImGui::NewLine();
-
-				// GPU
-				ImGui::Spacing();
-				ImGui::SeparatorText("Tarjeta Gráfica (GPU)");
-				ImGui::BulletText("Fabricante (Vendor): %s", hw.gpuVendor.c_str());
-				ImGui::BulletText("Modelo / Renderizador: %s", hw.gpuRenderer.c_str());
-				ImGui::BulletText("Versión Driver OpenGL: %s", hw.gpuVersion.c_str());
-				ImGui::BulletText("Versión de Shading (GLSL): %s", hw.glslVersion.c_str());
-				ImGui::BulletText("Tamaño Máx. de Textura: %d x %d px", hw.maxTextureSize, hw.maxTextureSize);
-				ImGui::BulletText("Tamaño Máx. de Viewport: %d x %d px", hw.maxViewportDims[0], hw.maxViewportDims[1]);
-
-				// Memoria (RAM y VRAM)
-				ImGui::Spacing();
-				ImGui::SeparatorText("Consumo de Memoria (RAM y VRAM)");
-				ImGui::BulletText("RAM del Proceso (Working Set): %zu MB (Pico: %zu MB)", perf.processMemoryMB, perf.processPeakMemoryMB);
-				if (hw.vramTotalMB > 0)
-				{
-					int vramUsed = std::max(0, hw.vramTotalMB - hw.vramAvailableMB);
-					ImGui::BulletText("VRAM Dedicada Total: %d MB", hw.vramTotalMB);
-					ImGui::BulletText("VRAM Disponible: %d MB (En uso aprox.: %d MB)", hw.vramAvailableMB, vramUsed);
-				}
-				else
-				{
-					ImGui::BulletText("VRAM: No reportada por el driver actual (sin extensión NVX/ATI)");
-				}
-
-				// Software y Bibliotecas
-				ImGui::Spacing();
-				ImGui::SeparatorText("Versiones Activas de Software");
-				ImGui::BulletText("Sistema Operativo: %s", hw.osPlatform.c_str());
-				ImGui::BulletText("SDL3: v%s", hw.sdlVersion.c_str());
-				ImGui::BulletText("OpenGL: %s", hw.openglVersion.c_str());
-				ImGui::BulletText("DevIL: v%s", hw.devilVersion.c_str());
-				ImGui::BulletText("Assimp: v%s", hw.assimpVersion.c_str());
-				ImGui::BulletText("Dear ImGui: v%s", hw.imguiVersion.c_str());
-
-				ImGui::EndTabItem();
-			}
-
-			ImGui::EndTabBar();
-		}
-	}
-	ImGui::End();
-}
-
 void ModuleUI::DrawAboutPanel()
 {
 #ifdef _DEBUG
@@ -1713,14 +849,22 @@ void ModuleUI::DrawAboutPanel()
 
 	if (!showAbout) return;
 
-	ImGui::SetNextWindowSize(ImVec2(520, 440), ImGuiCond_FirstUseEver);
-	if (ImGui::Begin("About MotorVideojuego", &showAbout))
+	ImGui::SetNextWindowSize(ImVec2(520, 520), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin(ICON_FA_CIRCLE_INFO "  About MotorVideojuego###About", &showAbout))
 	{
 		const auto& hw = Engine::GetInstance().GetHardwareMetrics();
 
-		ImGui::TextColored(ImVec4(0.35f, 0.8f, 1.0f, 1.0f), "MotorVideojuego 3D Engine");
+		// Logo animado y nombre del motor
+		const float logoSize = 72.0f;
+		const ImVec2 logoPos = ImGui::GetCursorScreenPos();
+		BrandLogo::Widget(logoSize, static_cast<float>(ImGui::GetTime()));
+		BrandLogo::DrawWordmark(ImGui::GetWindowDrawList(), ImVec2(logoPos.x + logoSize + 12.0f, logoPos.y + logoSize * 0.18f), 34.0f);
+		ImGui::Spacing();
+
+		// Nombre y versión salen de CMake (project VERSION y ENGINE_NAME): no se escriben a mano
+		ImGui::TextColored(ImVec4(0.35f, 0.8f, 1.0f, 1.0f), "%s", ENGINE_NAME);
 		ImGui::SameLine();
-		ImGui::TextDisabled("v0.0.1");
+		ImGui::TextDisabled("v%s (%s, %s)", ENGINE_VERSION_STRING, ENGINE_GIT_HASH, ENGINE_BUILD_CONFIG);
 		ImGui::TextWrapped("Motor gráfico 3D educativo desarrollado en c++ con arquitectura modular de Entidades/Componentes y editor integrado.");
 
 		ImGui::Spacing();
@@ -1766,43 +910,468 @@ void ModuleUI::DrawAboutPanel()
 	ImGui::End();
 }
 
-void ModuleUI::DrawDepthBufferPanel()
+void ModuleUI::TriggerSaveScene()
+{
+	if (!Engine::GetInstance().IsStopped())
+	{
+		LOG_WARNING("[UI] Detén el modo Play/Pause antes de guardar la escena para no sobrescribir el estado inicial.");
+		return;
+	}
+
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (!scene) return;
+
+	if (scene->HasSavedScenePath())
+	{
+		scene->Save(scene->GetCurrentScenePath());
+	}
+	else
+	{
+		// La escena no ha sido guardada previamente: pedir obligatoriamente un nombre nuevo
+		saveSceneFileNameBuffer[0] = '\0';
+		openSaveSceneAsPopup = true;
+	}
+}
+
+void ModuleUI::TriggerSaveSceneAs()
+{
+	if (!Engine::GetInstance().IsStopped())
+	{
+		LOG_WARNING("[UI] Detén el modo Play/Pause antes de guardar la escena para no sobrescribir el estado inicial.");
+		return;
+	}
+
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene && scene->HasSavedScenePath())
+	{
+		std::filesystem::path p(scene->GetCurrentScenePath());
+		std::string fname = p.filename().string();
+		strncpy_s(saveSceneFileNameBuffer, sizeof(saveSceneFileNameBuffer), fname.c_str(), _TRUNCATE);
+	}
+	else
+	{
+		saveSceneFileNameBuffer[0] = '\0';
+	}
+	openSaveSceneAsPopup = true;
+}
+
+void ModuleUI::ClearPendingSceneAction()
+{
+	pendingSceneAction = PendingSceneAction::None;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+}
+
+void ModuleUI::ExecutePendingSceneAction()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	const PendingSceneAction action = pendingSceneAction;
+	const std::string targetPath = pendingActionScenePath;
+	ClearPendingSceneAction();
+
+	switch (action)
+	{
+	case PendingSceneAction::NewScene:
+		if (scene)
+		{
+			scene->RequestNewScene();
+			saveSceneFileNameBuffer[0] = '\0';
+		}
+		break;
+	case PendingSceneAction::OpenLoadModal:
+		if (scene && !scene->GetCurrentScenePath().empty())
+		{
+			strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), scene->GetCurrentScenePath().c_str(), _TRUNCATE);
+		}
+		openLoadScenePopup = true;
+		break;
+	case PendingSceneAction::LoadPath:
+		if (scene && !targetPath.empty())
+		{
+			scene->RequestLoadScene(targetPath);
+		}
+		break;
+	case PendingSceneAction::ExitApp:
+		exitConfirmed = true;
+		break;
+	case PendingSceneAction::None:
+	default:
+		break;
+	}
+}
+
+void ModuleUI::RequestNewSceneWithGuard()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::NewScene;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
+void ModuleUI::RequestOpenLoadSceneModal()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	if (scene && !scene->GetCurrentScenePath().empty())
+	{
+		strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), scene->GetCurrentScenePath().c_str(), _TRUNCATE);
+	}
+	openLoadScenePopup = true;
+}
+
+void ModuleUI::RequestLoadSceneWithGuard(const std::string& scenePath)
+{
+	if (scenePath.empty()) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::LoadPath;
+	pendingActionScenePath = scenePath;
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
+void ModuleUI::RequestExitWithGuard()
+{
+	Scene* scene = Engine::GetInstance().scene.get();
+	pendingSceneAction = PendingSceneAction::ExitApp;
+	pendingActionScenePath.clear();
+	executePendingAfterSaveAs = false;
+	if (Engine::GetInstance().IsStopped() && scene && scene->IsSceneDirty())
+	{
+		openUnsavedChangesPopup = true;
+	}
+	else
+	{
+		ExecutePendingSceneAction();
+	}
+}
+
+void ModuleUI::DrawSceneFileModals()
 {
 #ifdef _DEBUG
 	ZoneScoped;
 #endif
 
-	Render* render = Engine::GetInstance().render.get();
-	if (!render) return;
+	Scene* scene = Engine::GetInstance().scene.get();
+	const ImVec2 mainCenter = ImGui::GetMainViewport()->GetCenter();
 
-	RenderSettings rs = render->GetSettings();
-	if (!rs.showDepthBuffer) return; // Window stays hidden if setting is false
-
-	bool open = rs.showDepthBuffer;
-	if (ImGui::Begin("Z-Buffer Visualizer", &open))
+	if (openUnsavedChangesPopup)
 	{
-		unsigned int depthTexture = render->GetDepthTexture();
+		ImGui::OpenPopup("Unsaved Changes");
+		openUnsavedChangesPopup = false;
+	}
 
-		if (depthTexture != 0)
+	if (openSaveSceneAsPopup)
+	{
+		ImGui::OpenPopup("Save Scene As");
+		openSaveSceneAsPopup = false;
+	}
+
+	if (openLoadScenePopup)
+	{
+		ImGui::OpenPopup("Load Scene");
+		openLoadScenePopup = false;
+	}
+
+	// =========================================================================
+	// MODAL: CAMBIOS SIN GUARDAR
+	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (ImGui::BeginPopupModal("Unsaved Changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	{
+		const std::string sceneName = scene ? scene->GetSceneDisplayName() : std::string("Untitled");
+		ImGui::TextWrapped("La escena '%s' tiene cambios sin guardar.\n¿Quieres guardarlos antes de continuar?", sceneName.c_str());
+		ImGui::Spacing();
+		ImGui::Separator();
+		ImGui::Spacing();
+
+		if (ImGui::Button("Guardar (Save)", ImVec2(145, 0)))
 		{
-			ImVec2 availSize = ImGui::GetContentRegionAvail();
-			if (availSize.x < 50.0f) availSize.x = 200.0f; // Fallback width
-			if (availSize.y < 50.0f) availSize.y = 100.0f; // Fallback height
-			
-			// Draw the depth buffer texture (Invert UVs on Y axis for OpenGL)
-			ImGui::Image((ImTextureID)(intptr_t)depthTexture, availSize, ImVec2(0, 1), ImVec2(1, 0));			
+			if (scene && scene->HasSavedScenePath())
+			{
+				if (scene->Save(scene->GetCurrentScenePath()))
+				{
+					ImGui::CloseCurrentPopup();
+					ExecutePendingSceneAction();
+				}
+			}
+			else
+			{
+				executePendingAfterSaveAs = true;
+				ImGui::CloseCurrentPopup();
+				TriggerSaveSceneAs();
+			}
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("No guardar (Don't Save)", ImVec2(175, 0)))
+		{
+			ImGui::CloseCurrentPopup();
+			ExecutePendingSceneAction();
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("Cancelar", ImVec2(110, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+		{
+			ClearPendingSceneAction();
+			ImGui::CloseCurrentPopup();
+		}
+
+		ImGui::EndPopup();
+	}
+
+	// =========================================================================
+	// MODAL: GUARDAR ESCENA COMO
+	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSize(ImVec2(480, 350), ImGuiCond_FirstUseEver);
+	if (ImGui::BeginPopupModal("Save Scene As", nullptr, ImGuiWindowFlags_None))
+	{
+		std::string scenesDir = FileSystem::ToDiskPath(FileSystem::SCENES_DIR);
+		ImGui::TextDisabled("Carpeta de destino: %s", FileSystem::SCENES_DIR);
+		ImGui::Spacing();
+
+		ImGui::TextUnformatted("Escenas existentes (clic para seleccionar):");
+		ImGui::BeginChild("ExistingScenesSaveList", ImVec2(0, 140), true);
+		std::vector<std::string> existingScenes = FileSystem::ListSavedSceneFiles();
+		if (existingScenes.empty())
+		{
+			ImGui::TextDisabled("No hay archivos .scene o .json guardados todavía.");
 		}
 		else
 		{
-			ImGui::TextDisabled("Depth texture ID is 0 (Not initialized).");
+			for (size_t i = 0; i < existingScenes.size(); ++i)
+			{
+				std::filesystem::path sp(existingScenes[i]);
+				std::string fname = sp.filename().string();
+				bool isSelected = (fname == saveSceneFileNameBuffer);
+				if (ImGui::Selectable(fname.c_str(), isSelected))
+				{
+					strncpy_s(saveSceneFileNameBuffer, sizeof(saveSceneFileNameBuffer), fname.c_str(), _TRUNCATE);
+				}
+			}
 		}
-	}
-	ImGui::End();
+		ImGui::EndChild();
 
-	// Sync state if closed via the 'X' button
-	if (!open)
+		ImGui::Spacing();
+		ImGui::TextUnformatted("Nombre del archivo (.scene o .json):");
+		if (ImGui::IsWindowAppearing())
+		{
+			ImGui::SetKeyboardFocusHere();
+		}
+		ImGui::SetNextItemWidth(-1.0f);
+		bool enterPressed = ImGui::InputTextWithHint("##SaveSceneFileName", "Introduce un nombre para la escena...", saveSceneFileNameBuffer, sizeof(saveSceneFileNameBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
+
+		std::string trimmedName = saveSceneFileNameBuffer;
+		while (!trimmedName.empty() && std::isspace(static_cast<unsigned char>(trimmedName.front())))
+		{
+			trimmedName.erase(trimmedName.begin());
+		}
+		while (!trimmedName.empty() && std::isspace(static_cast<unsigned char>(trimmedName.back())))
+		{
+			trimmedName.pop_back();
+		}
+		const bool hasValidName = !trimmedName.empty();
+
+		ImGui::Spacing();
+		ImGui::Separator();
+		ImGui::Spacing();
+
+		ImGui::BeginDisabled(!hasValidName);
+		bool saveClicked = ImGui::Button("Guardar (Save)", ImVec2(140, 0));
+		ImGui::EndDisabled();
+
+		if ((saveClicked || enterPressed) && hasValidName)
+		{
+			std::string rawName = trimmedName;
+			// Sanitizar caracteres inválidos en nombres de archivo de Windows
+			const char* invalidChars = "<>:\"|?*";
+			for (size_t i = 0; i < rawName.size(); ++i)
+			{
+				if (std::strchr(invalidChars, rawName[i]) != nullptr)
+				{
+					rawName[i] = '_';
+				}
+			}
+
+			// Normaliza extensión en minúsculas (.SCENE -> .scene) sin añadir otra si ya es válida
+			std::filesystem::path p(rawName);
+			const std::string ext = FileSystem::ToLower(p.extension().string());
+			if (ext == ".scene" || ext == ".json")
+			{
+				p.replace_extension(ext);
+			}
+			else
+			{
+				p += ".scene";
+			}
+
+			std::string fullPath = scenesDir + "/" + p.filename().string();
+
+			std::error_code ec;
+			if (std::filesystem::exists(fullPath, ec))
+			{
+				pendingOverwriteScenePath = fullPath;
+				ImGui::OpenPopup("Confirm Overwrite");
+			}
+			else
+			{
+				bool savedOk = false;
+				if (scene)
+				{
+					savedOk = scene->Save(fullPath);
+				}
+				ImGui::CloseCurrentPopup();
+				if (savedOk && executePendingAfterSaveAs)
+				{
+					ExecutePendingSceneAction();
+				}
+				else if (executePendingAfterSaveAs)
+				{
+					ClearPendingSceneAction();
+				}
+			}
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("Cancelar", ImVec2(120, 0)))
+		{
+			if (executePendingAfterSaveAs)
+			{
+				ClearPendingSceneAction();
+			}
+			ImGui::CloseCurrentPopup();
+		}
+
+		// Sub-modal de confirmación al intentar sobrescribir una escena existente
+		bool closeSaveAsModal = false;
+		// Centrada en el viewport principal para que con multi-viewport nunca aparezca fuera del motor
+		ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (ImGui::BeginPopupModal("Confirm Overwrite", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		{
+			std::filesystem::path overwriteFile(pendingOverwriteScenePath);
+			ImGui::TextWrapped("Ya existe una escena con el nombre '%s'.\n¿Estás seguro de que quieres sobrescribirla?",
+				overwriteFile.filename().string().c_str());
+			ImGui::Spacing();
+			ImGui::Separator();
+			ImGui::Spacing();
+
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.75f, 0.22f, 0.22f, 1.0f));
+			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.90f, 0.30f, 0.30f, 1.0f));
+			if (ImGui::Button("Sobrescribir (Overwrite)", ImVec2(175, 0)))
+			{
+				bool savedOk = false;
+				if (scene && !pendingOverwriteScenePath.empty())
+				{
+					savedOk = scene->Save(pendingOverwriteScenePath);
+				}
+				pendingOverwriteScenePath.clear();
+				ImGui::CloseCurrentPopup();
+				closeSaveAsModal = true;
+				if (savedOk && executePendingAfterSaveAs)
+				{
+					ExecutePendingSceneAction();
+				}
+				else if (executePendingAfterSaveAs)
+				{
+					ClearPendingSceneAction();
+				}
+			}
+			ImGui::PopStyleColor(2);
+
+			ImGui::SameLine();
+			if (ImGui::Button("Cancelar", ImVec2(120, 0)))
+			{
+				pendingOverwriteScenePath.clear();
+				ImGui::CloseCurrentPopup();
+			}
+
+			ImGui::EndPopup();
+		}
+
+		if (closeSaveAsModal)
+		{
+			ImGui::CloseCurrentPopup();
+		}
+
+		ImGui::EndPopup();
+	}
+
+	// =========================================================================
+	// MODAL: CARGAR ESCENA
+	// =========================================================================
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSize(ImVec2(500, 360), ImGuiCond_FirstUseEver);
+	if (ImGui::BeginPopupModal("Load Scene", nullptr, ImGuiWindowFlags_None))
 	{
-		rs.showDepthBuffer = false;
-		render->SetSettings(rs);
+		std::string scenesDir = FileSystem::SCENES_DIR;
+		ImGui::TextDisabled("Carpeta de escenas: %s", scenesDir.c_str());
+		ImGui::Spacing();
+
+		ImGui::TextUnformatted("Selecciona una escena para cargar (doble clic para cargar directamente):");
+		ImGui::BeginChild("ExistingScenesLoadList", ImVec2(0, 160), true);
+		std::vector<std::string> savedScenes = FileSystem::ListSavedSceneFiles();
+		bool doubleClickLoad = false;
+
+		if (savedScenes.empty())
+		{
+			ImGui::TextDisabled("No se encontraron archivos .scene o .json en Assets/Scenes.");
+		}
+		else
+		{
+			for (size_t i = 0; i < savedScenes.size(); ++i)
+			{
+				std::filesystem::path sp(savedScenes[i]);
+				std::string fname = sp.filename().string();
+				bool isSelected = (savedScenes[i] == loadSceneFilePathBuffer || fname == loadSceneFilePathBuffer);
+				if (ImGui::Selectable(fname.c_str(), isSelected, ImGuiSelectableFlags_AllowDoubleClick))
+				{
+					strncpy_s(loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), savedScenes[i].c_str(), _TRUNCATE);
+					if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+					{
+						doubleClickLoad = true;
+					}
+				}
+			}
+		}
+		ImGui::EndChild();
+
+		ImGui::Spacing();
+		ImGui::TextUnformatted("Ruta del archivo de escena:");
+		ImGui::SetNextItemWidth(-1.0f);
+		bool enterPressed = ImGui::InputText("##LoadSceneFilePath", loadSceneFilePathBuffer, sizeof(loadSceneFilePathBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
+
+		ImGui::Spacing();
+		ImGui::Separator();
+		ImGui::Spacing();
+
+		if ((ImGui::Button("Cargar (Load)", ImVec2(140, 0)) || enterPressed || doubleClickLoad) && loadSceneFilePathBuffer[0] != '\0')
+		{
+			std::string projectScene = FileSystem::EnsureAssetInProject(loadSceneFilePathBuffer, "Scenes");
+			std::string resolved = FileSystem::ResolveExistingPath(projectScene);
+			ImGui::CloseCurrentPopup();
+			RequestLoadSceneWithGuard(resolved);
+		}
+
+		ImGui::SameLine();
+		if (ImGui::Button("Cancelar", ImVec2(120, 0)))
+		{
+			ImGui::CloseCurrentPopup();
+		}
+
+		ImGui::EndPopup();
 	}
 }
