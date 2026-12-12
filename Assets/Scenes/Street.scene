@@ -295,7 +295,7 @@
 			},
 			"name": "City_building_008",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 12670143334365214823
 		},
 		{
@@ -344,7 +344,7 @@
 			},
 			"name": "Line002",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 13108905297788362349
 		},
 		{
@@ -393,7 +393,7 @@
 			},
 			"name": "Plane001",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 1339224790189329995
 		},
 		{
@@ -442,7 +442,7 @@
 			},
 			"name": "City_building_010",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 16377946809425297935
 		},
 		{
@@ -491,7 +491,7 @@
 			},
 			"name": "City_building_011",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 1020837064979189769
 		},
 		{
@@ -687,7 +687,7 @@
 			},
 			"name": "City_building_017",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 2698713462384730130
 		},
 		{
@@ -785,7 +785,7 @@
 			},
 			"name": "City_building_023",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 9403456086560267942
 		},
 		{
@@ -883,7 +883,7 @@
 			},
 			"name": "City_building_026",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 7364538799062136384
 		},
 		{
@@ -932,7 +932,7 @@
 			},
 			"name": "City_building_028",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 2377214211692554804
 		},
 		{
@@ -981,7 +981,7 @@
 			},
 			"name": "Object010",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 717225843796598937
 		},
 		{
@@ -1079,7 +1079,7 @@
 			},
 			"name": "City_building_031",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 13900911829910064235
 		},
 		{
@@ -1226,7 +1226,7 @@
 			},
 			"name": "City_building_034",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 9413548424045510741
 		},
 		{
@@ -1275,7 +1275,7 @@
 			},
 			"name": "City_building_035",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 10820062514207748276
 		},
 		{
@@ -1373,7 +1373,7 @@
 			},
 			"name": "City_building_037",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 956888491826359454
 		},
 		{
@@ -1422,7 +1422,7 @@
 			},
 			"name": "City_building_038",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 13106414099759174525
 		},
 		{
@@ -1471,7 +1471,7 @@
 			},
 			"name": "City_building_039",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 3565915183483543411
 		},
 		{
@@ -1520,7 +1520,7 @@
 			},
 			"name": "City_building_040",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 5347718812987804488
 		},
 		{
@@ -1569,7 +1569,7 @@
 			},
 			"name": "City_building_041",
 			"parent": 16758778940965347939,
-			"static": false,
+			"static": true,
 			"uid": 13413719413520452627
 		}
 	],

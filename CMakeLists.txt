@@ -12,7 +12,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE "${vcpkg_SOURCE_DIR}/scripts/buildsystems/vcpkg.cmake" CACHE FILEPATH "")
 endif()
 
-project(MotorVideojuego VERSION 0.4.0)
+project(MotorVideojuego VERSION 0.2.0)
 
 # Genera build/generated/Version.h con nombre, versión y hash de git
 set(ENGINE_NAME "Maruja Engine")
@@ -72,6 +72,8 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source" PREFIX "Source" FILES ${SOURCES})
 
 add_executable(MotorVideojuego ${SOURCES} Source/Engine/Version.h.in)
+# Release sin ventana de consola
+target_link_options(MotorVideojuego PRIVATE $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup>)
 target_include_directories(MotorVideojuego PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 
