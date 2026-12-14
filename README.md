@@ -1,35 +1,68 @@
-# Maruja Engine
+# Maruja Engine v0.2.0
 
-**Maruja** es un motor de videojuegos 3D en C++ desarrollado para la asignatura *Motores de Videojuegos* (3.º curso, CITM - UPC). Tiene un editor con ventanas acoplables, escenas de GameObjects con componentes, recursos importados por UID, Octree para el culling y el picking, y un modo Play que no toca los ficheros.
+**Maruja** es un motor de videojuegos 3D en C++ desarrollado para la asignatura *Motores de Videojuegos* (3.º curso, CITM - UPC). Esta versión corresponde a la entrega 2, el editor del motor: recursos propios en `Library/`, escenas serializables, Octree para el culling y el picking, y modo Play.
 
 🔗 **Repositorio:** [MotorVideojuego en GitHub](https://github.com/JanCorredor/MotorVideojuego)
 
-## 👥 Colaboradores
-- **Rubén Mateo (Rubenmg0):** [https://github.com/Rubenmg0](https://github.com/Rubenmg0)
-- **Marc Jiménez (MarcJM-00):** [https://github.com/MarcJM-00](https://github.com/MarcJM-00)
-- **Jan Corredor (JanCorredor):** [https://github.com/JanCorredor](https://github.com/JanCorredor)
+## 👥 Equipo
+- **Rubén Mateo:** [Rubenmg0](https://github.com/Rubenmg0)
+- **Marc Jiménez:** [MarcJM-00](https://github.com/MarcJM-00)
+- **Jan Corredor:** [JanCorredor](https://github.com/JanCorredor)
 
 ---
 
-## 🛠️ Compilar y ejecutar
-Requisitos: Windows, Visual Studio 2026 (generador `Visual Studio 18 2026`) y CMake 3.14 o superior. Las librerías (SDL3, glad, Dear ImGui docking, ImGuizmo, imnodes, assimp, DevIL, glm, nlohmann-json y Tracy) se descargan solas con vcpkg la primera vez.
+## ▶️ Cómo usar el motor
+Abre `MarujaEngine/MotorVideojuego.exe`. Al arrancar se carga la escena `Assets/Scenes/Street.scene` con `Street environment_V01.FBX`. La primera vez se genera `Library/` desde `Assets/` y los `.meta`, así que el arranque tarda un poco más.
 
-```
-cmake --preset default
-cmake --build build --config Debug
-```
+- **Seleccionar:** clic sobre un objeto en la vista Scene o en Hierarchy. El seleccionado se resalta con un contorno.
+- **Jerarquía:** clic derecho en Hierarchy para crear un vacío, un hijo vacío o borrar; arrastrar un objeto sobre otro lo emparenta.
+- **Mesh y textura:** en el Inspector, desplegable o arrastrar una malla o textura desde la ventana Assets.
+- **Cámara:** la Main Camera es un componente (FOV, near, far, perspectiva u ortográfica, culling).
+- **Depuración del culling:** en el menú de la vista Scene (o en Configuration) se activan las AABB (verde si la Main Camera las ve, rojo si no), el frustum, los nodos del Octree y el rayo del picking.
+- **Recursos:** soltar un fichero en la ventana lo copia a `Assets/` y lo importa; borrar en Assets borra también sus ficheros de `Library/`. La ventana Resources muestra las referencias de cada recurso.
+- **Opciones de importación:** al seleccionar un asset en Assets, el Inspector muestra sus opciones (texturas: filtrado, wrap, flip X/Y; modelos: escala global, eje vertical, ignorar cámaras y luces) con Apply y Revert. Se guardan en su `.meta`.
+- **Escenas:** File > Save Scene / Load Saved Scene (`.scene` en JSON).
+- **Play:** Play, Pause y Stop en la barra superior; Stop devuelve la escena a su estado inicial.
 
-También vale `BuildProject.bat`. El ejecutable queda en `build/Debug/MotorVideojuego.exe`, con la carpeta `EditorResources/` (fuentes e iconos) a su lado. La versión y el commit de la build se ven en **Help > About**.
+## 🎮 Controles
 
-## 📁 Proyecto
-- `Assets/`: modelos (`Models/`), texturas (`Textures/`) y escenas (`Scenes/`). Cada asset tiene un `.meta` con su UID y sus opciones de importación. Los `.meta` se suben al repositorio.
-- `Library/`: lo que el motor importa (mallas, texturas y modelos en formato propio) y el estado del editor de cada usuario. No se sube: se regenera desde `Assets/`.
-- Escenas de ejemplo: `Street`, `Atalaya` y `Testing` (**File > Load Saved Scene**).
+### Vista Scene
+| Acción | Control |
+| --- | --- |
+| Volar | Clic derecho + WASD / QE (Shift x2, la rueda cambia la velocidad) |
+| Orbitar alrededor del pivote | Alt + clic izquierdo |
+| Desplazar | Clic central (Shift x2) o herramienta Vista (Q) con clic izquierdo |
+| Acercar o alejar | Rueda o Alt + clic derecho |
+| Encuadrar la selección | F |
+| Seleccionar | Clic o rectángulo con clic izquierdo (Ctrl alterna, Shift añade) |
+| Gizmo | W mover, E rotar, R escalar, Y todo; X local/global; Z pivote/centro; Ctrl = a pasos |
+| Alinear con la vista | Ctrl+Shift+F (posición y orientación), Ctrl+Alt+F (solo posición) |
+
+### Atajos generales
+| Acción | Atajo |
+| --- | --- |
+| Nueva, abrir y guardar escena | Ctrl+N, Ctrl+O, Ctrl+S |
+| Duplicar y borrar (con Scene o Hierarchy enfocada) | Ctrl+D, Supr |
+| Deshacer y rehacer | Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z |
+| Play/Stop, Pause y Step | Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P |
+| Refrescar Assets | Ctrl+R |
 
 ---
 
-## 🚀 Funcionalidades
+## ✨ Funcionalidad adicional
+Más allá de lo que pide la entrega:
+- Deshacer y rehacer (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z) de los cambios de escena, también después de un Play.
+- Selección múltiple en Hierarchy y en la vista Scene (rectángulo), con edición del Transform de varios objetos a la vez.
+- Gizmo de transformación (ImGuizmo) con modos local/global, pivote/centro y pasos.
+- Step y escala de tiempo en el modo Play.
+- Modos de render Shaded, Wireframe y Shaded Wireframe, y rejilla infinita.
+- Cámaras ortográficas y display de destino para la vista Game.
+- Ventana Assets con favoritos, miniaturas, renombrar y mover; buscador en Hierarchy (`casa,-ventana`).
+- Copiar, pegar, reordenar y arrastrar componentes entre objetos.
+- Importación de FBX, OBJ, DAE, 3DS y glTF, y de PNG, JPG, TGA, BMP y DDS.
+- Perfilado con Tracy.
 
+### Detalle de las funcionalidades
 ### Escena y GameObjects
 - Jerarquía padre-hijo con orden entre hermanos. Componentes Transform, Mesh, Material y Camera.
 - Selección múltiple (Ctrl alterna y Shift añade o selecciona un rango) con un objeto activo. Duplicar, borrar y arrastrar actúan sobre toda la selección.
@@ -61,31 +94,11 @@ También vale `BuildProject.bat`. El ejecutable queda en `build/Debug/MotorVideo
 
 ---
 
-## 🎮 Controles
+## 📝 Comentarios para el profesor
+- Solo los objetos marcados como **Static** entran en el Octree; el resto se comprueba aparte. En `Street.scene` todas las mallas son Static. Las estadísticas del culling y del picking (nodos visitados, candidatos, triángulos) se ven en la ventana Configuration.
+- `Library/` no va en el zip: se regenera al arrancar desde `Assets/` y los `.meta`, que conservan los UID para que las escenas sigan funcionando.
+- El Play copia la escena en memoria y Stop la restaura sin escribir ficheros.
+- Limitaciones conocidas: no se pueden deshacer las operaciones con ficheros (soltar desde el Explorador, borrar, renombrar o mover en Assets).
 
-### Vista Scene
-| Acción | Control |
-| --- | --- |
-| Volar | Clic derecho + WASD / QE (Shift x2, la rueda cambia la velocidad) |
-| Orbitar alrededor del pivote | Alt + clic izquierdo |
-| Desplazar | Clic central (Shift x2) o herramienta Vista (Q) con clic izquierdo |
-| Acercar o alejar | Rueda o Alt + clic derecho |
-| Encuadrar la selección | F |
-| Seleccionar | Clic o rectángulo con clic izquierdo (Ctrl alterna, Shift añade) |
-| Gizmo | W mover, E rotar, R escalar, Y todo; X local/global; Z pivote/centro; Ctrl = a pasos |
-| Alinear con la vista | Ctrl+Shift+F (posición y orientación), Ctrl+Alt+F (solo posición) |
-
-### Atajos generales
-| Acción | Atajo |
-| --- | --- |
-| Nueva, abrir y guardar escena | Ctrl+N, Ctrl+O, Ctrl+S |
-| Duplicar y borrar (con Scene o Hierarchy enfocada) | Ctrl+D, Supr |
-| Deshacer y rehacer | Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z |
-| Play/Stop, Pause y Step | Ctrl+P, Ctrl+Shift+P, Ctrl+Alt+P |
-| Refrescar Assets | Ctrl+R |
-
----
-
-## 📝 Limitaciones conocidas
-- No se pueden deshacer las operaciones con ficheros: soltar un fichero desde el Explorador, ni borrar, renombrar o mover en Assets.
-- Todavía no hay Hub de proyectos ni builds del juego.
+## 📄 Licencia
+MIT, ver `LICENCE.md`. Las licencias de las librerías externas están en `Licencias/`.
