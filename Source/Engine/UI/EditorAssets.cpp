@@ -1083,14 +1083,18 @@ void ModuleUI::DrawAssetContextMenu(const FileSystem::DirectoryEntry& entry)
 
 void ModuleUI::DrawAssetsPopups()
 {
+	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+	const ImVec2 mainCenter = mainViewport->GetCenter();
+
 	// Fuera de cualquier ventana: así OpenPopup y BeginPopupModal comparten el ID
 	if (openDeletePopup)
 	{
 		ImGui::OpenPopup("Delete Asset?");
 		openDeletePopup = false;
 	}
-	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-	if (ImGui::BeginPopupModal("Delete Asset?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	ImGui::SetNextWindowViewport(mainViewport->ID);
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (ImGui::BeginPopupModal("Delete Asset?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
 	{
 		if (pendingDeletePaths.size() > 1) ImGui::Text("%zu assets seleccionados", pendingDeletePaths.size());
 		else ImGui::Text("%s", pendingDeletePath.c_str());
@@ -1120,8 +1124,9 @@ void ModuleUI::DrawAssetsPopups()
 		openNewFolderPopup = false;
 		strncpy_s(newFolderName, sizeof(newFolderName), "New Folder", _TRUNCATE); // no se arrastra el nombre anterior
 	}
-	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-	if (ImGui::BeginPopupModal("New Folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	ImGui::SetNextWindowViewport(mainViewport->ID);
+	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (ImGui::BeginPopupModal("New Folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
 	{
 		ImGui::Text("Inside: %s", assetsCurrentFolder.c_str());
 		if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();

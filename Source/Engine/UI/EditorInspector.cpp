@@ -50,6 +50,38 @@ namespace
 		default:                  icon = ICON_FA_PUZZLE_PIECE; color = EditorPalette::ICON_NEUTRAL; break;
 		}
 	}
+
+	// Restringe el popup de un desplegable con buscador para que ocupe justo lo necesario:
+	// al menos el ancho del combo, con un tope razonable en horizontal y scroll vertical si hay muchos elementos.
+	void SetSearchableComboConstraints(float comboWidth, float maxExtraWidth = 120.0f, int maxVisibleItems = 10)
+	{
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float minWidth = std::max(comboWidth, 160.0f);
+		const float maxWidth = std::max(minWidth, std::min(minWidth + maxExtraWidth, 440.0f));
+		const float maxHeight = ImGui::GetFrameHeightWithSpacing()
+			+ style.ItemSpacing.y * 2.0f
+			+ ImGui::GetTextLineHeightWithSpacing() * static_cast<float>(maxVisibleItems)
+			+ style.WindowPadding.y * 2.0f;
+		ImGui::SetNextWindowSizeConstraints(ImVec2(minWidth, 0.0f), ImVec2(maxWidth, maxHeight));
+	}
+
+	// Buscador sin etiqueta visible a la derecha: combinar una etiqueta visible con -FLT_MIN dentro de un popup
+	// AlwaysAutoResize hace que ImGui ensanche el desplegable cada frame hasta ocupar toda la pantalla.
+	void DrawComboSearchFilter(const char* inputId, ImGuiTextFilter& filter, float comboWidth)
+	{
+		if (ImGui::IsWindowAppearing())
+		{
+			ImGui::SetKeyboardFocusHere();
+			filter.Clear();
+		}
+		const float initialWidth = std::max(100.0f, comboWidth - ImGui::GetStyle().WindowPadding.x * 2.0f);
+		ImGui::SetNextItemWidth(ImGui::IsWindowAppearing() ? initialWidth : -FLT_MIN);
+		if (ImGui::InputTextWithHint(inputId, ICON_FA_MAGNIFYING_GLASS " Buscar", filter.InputBuf, IM_ARRAYSIZE(filter.InputBuf)))
+		{
+			filter.Build();
+		}
+		ImGui::Separator();
+	}
 }
 
 void ModuleUI::DrawInspectorPanel()
@@ -741,17 +773,13 @@ void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInsp
 		currentMeshLabel = "(Malla no encontrada)";
 	}
 
+	const float meshComboWidth = ImGui::GetContentRegionAvail().x;
+	SetSearchableComboConstraints(meshComboWidth, 120.0f, 10);
 	ImGui::SetNextItemWidth(-FLT_MIN);
-	if (ImGui::BeginCombo("##MeshSelectorCombo", currentMeshLabel.c_str()))
+	if (ImGui::BeginCombo("##MeshSelectorCombo", currentMeshLabel.c_str(), ImGuiComboFlags_PopupAlignLeft))
 	{
 		static ImGuiTextFilter meshFilter;
-		if (ImGui::IsWindowAppearing())
-		{
-			ImGui::SetKeyboardFocusHere();
-			meshFilter.Clear();
-		}
-		meshFilter.Draw("Buscar##MeshFilter", -FLT_MIN);
-		ImGui::Separator();
+		DrawComboSearchFilter("##MeshFilter", meshFilter, meshComboWidth);
 
 		const UID activeMeshUID = meshesToInspect[0]->GetMeshUID();
 		if (meshFilter.PassFilter("Ninguna Sin malla"))
@@ -776,6 +804,10 @@ void ModuleUI::DrawMeshInspector(const std::vector<MeshComponent*>& meshesToInsp
 				if (ImGui::Selectable(itemLabel.c_str(), res->GetUID() == activeMeshUID))
 				{
 					assignMeshUID(res->GetUID());
+				}
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("%s", itemLabel.c_str());
 				}
 				ImGui::PopID();
 			}
@@ -919,17 +951,13 @@ void ModuleUI::DrawMaterialInspector(const std::vector<MaterialComponent*>& mate
 		currentTexLabel = "(Textura no encontrada)";
 	}
 
+	const float texComboWidth = ImGui::GetContentRegionAvail().x;
+	SetSearchableComboConstraints(texComboWidth, 120.0f, 10);
 	ImGui::SetNextItemWidth(-FLT_MIN);
-	if (ImGui::BeginCombo("##TextureSelectorCombo", currentTexLabel.c_str()))
+	if (ImGui::BeginCombo("##TextureSelectorCombo", currentTexLabel.c_str(), ImGuiComboFlags_PopupAlignLeft))
 	{
 		static ImGuiTextFilter texFilter;
-		if (ImGui::IsWindowAppearing())
-		{
-			ImGui::SetKeyboardFocusHere();
-			texFilter.Clear();
-		}
-		texFilter.Draw("Buscar##TextureFilter", -FLT_MIN);
-		ImGui::Separator();
+		DrawComboSearchFilter("##TextureFilter", texFilter, texComboWidth);
 
 		const UID activeTexUID = primaryMat->GetTextureUID();
 		if (texFilter.PassFilter("Ninguna Sin textura"))
@@ -1108,15 +1136,13 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 	const char* components[] = {"COMPONENT_MESH","COMPONENT_MATERIAL","COMPONENT_CAMERA"};
 	static int selected_component_idx = 0;
 	const char* selectedComponent = components[selected_component_idx];
-	if (ImGui::BeginCombo("Select ComponentType", selectedComponent))
+	const float componentComboWidth = ImGui::GetContentRegionAvail().x;
+	SetSearchableComboConstraints(componentComboWidth, 40.0f, 8);
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	if (ImGui::BeginCombo("##SelectComponentType", selectedComponent, ImGuiComboFlags_PopupAlignLeft))
 	{
 		static ImGuiTextFilter addComponentFilter;
-		if (ImGui::IsWindowAppearing())
-		{
-			ImGui::SetKeyboardFocusHere();
-			addComponentFilter.Clear();
-		}
-		addComponentFilter.Draw();
+		DrawComboSearchFilter("##ComponentFilter", addComponentFilter, componentComboWidth);
 
 		for (int n = 0; n < IM_COUNTOF(components); n++)
 		{
@@ -1128,7 +1154,7 @@ void ModuleUI::DrawAddComponentButton(GameObject* selectedGameObject)
 		ImGui::EndCombo();
 	}
 
-	if (ImGui::Button("Add Component", ImVec2(ImGui::GetItemRectSize().x, 0.0f)))
+	if (ImGui::Button("Add Component", ImVec2(-FLT_MIN, 0.0f)))
 	{
 		const ComponentType selectedType = ComponentType(selected_component_idx + 1);
 

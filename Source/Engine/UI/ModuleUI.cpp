@@ -718,10 +718,10 @@ void ModuleUI::DrawToolbar()
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.28f, 0.28f, 0.28f, 1.0f));
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.33f, 0.33f, 0.33f, 1.0f));
 
-		// Play activo = en Play o en pausa; pulsarlo entonces hace Stop
+		// Play activo = en Play o en pausa (muestra icono de Stop cuadrado); pulsarlo entonces hace Stop
 		const bool inPlay = (simState != SimulationState::Stopped);
 		placeButton(0);
-		if (ToggleButton(ICON_FA_PLAY "##Play", inPlay, buttonSize))
+		if (ToggleButton(inPlay ? (ICON_FA_STOP "###Play") : (ICON_FA_PLAY "###Play"), inPlay, buttonSize))
 		{
 			if (inPlay) eng.Stop();
 			else eng.Play();
@@ -1066,7 +1066,8 @@ void ModuleUI::DrawSceneFileModals()
 #endif
 
 	Scene* scene = Engine::GetInstance().scene.get();
-	const ImVec2 mainCenter = ImGui::GetMainViewport()->GetCenter();
+	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+	const ImVec2 mainCenter = mainViewport->GetCenter();
 
 	if (openUnsavedChangesPopup)
 	{
@@ -1089,11 +1090,15 @@ void ModuleUI::DrawSceneFileModals()
 	// =========================================================================
 	// MODAL: CAMBIOS SIN GUARDAR
 	// =========================================================================
+	ImGui::SetNextWindowViewport(mainViewport->ID);
 	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-	if (ImGui::BeginPopupModal("Unsaved Changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	if (ImGui::BeginPopupModal("Unsaved Changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
 	{
 		const std::string sceneName = scene ? scene->GetSceneDisplayName() : std::string("Untitled");
-		ImGui::TextWrapped("La escena '%s' tiene cambios sin guardar.\n¿Quieres guardarlos antes de continuar?", sceneName.c_str());
+		// Ancho explícito de salto de línea: sin él, TextWrapped + AlwaysAutoResize mide ~16 px el primer frame y empuja el modal arriba
+		ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 442.0f);
+		ImGui::Text("La escena '%s' tiene cambios sin guardar.\n¿Quieres guardarlos antes de continuar?", sceneName.c_str());
+		ImGui::PopTextWrapPos();
 		ImGui::Spacing();
 		ImGui::Separator();
 		ImGui::Spacing();
@@ -1136,9 +1141,10 @@ void ModuleUI::DrawSceneFileModals()
 	// =========================================================================
 	// MODAL: GUARDAR ESCENA COMO
 	// =========================================================================
+	ImGui::SetNextWindowViewport(mainViewport->ID);
 	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(480, 350), ImGuiCond_FirstUseEver);
-	if (ImGui::BeginPopupModal("Save Scene As", nullptr, ImGuiWindowFlags_None))
+	if (ImGui::BeginPopupModal("Save Scene As", nullptr, ImGuiWindowFlags_NoSavedSettings))
 	{
 		std::string scenesDir = FileSystem::ToDiskPath(FileSystem::SCENES_DIR);
 		ImGui::TextDisabled("Carpeta de destino: %s", FileSystem::SCENES_DIR);
@@ -1259,12 +1265,15 @@ void ModuleUI::DrawSceneFileModals()
 		// Sub-modal de confirmación al intentar sobrescribir una escena existente
 		bool closeSaveAsModal = false;
 		// Centrada en el viewport principal para que con multi-viewport nunca aparezca fuera del motor
+		ImGui::SetNextWindowViewport(mainViewport->ID);
 		ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-		if (ImGui::BeginPopupModal("Confirm Overwrite", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		if (ImGui::BeginPopupModal("Confirm Overwrite", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
 		{
 			std::filesystem::path overwriteFile(pendingOverwriteScenePath);
-			ImGui::TextWrapped("Ya existe una escena con el nombre '%s'.\n¿Estás seguro de que quieres sobrescribirla?",
+			ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 360.0f);
+			ImGui::Text("Ya existe una escena con el nombre '%s'.\n¿Estás seguro de que quieres sobrescribirla?",
 				overwriteFile.filename().string().c_str());
+			ImGui::PopTextWrapPos();
 			ImGui::Spacing();
 			ImGui::Separator();
 			ImGui::Spacing();
@@ -1313,9 +1322,10 @@ void ModuleUI::DrawSceneFileModals()
 	// =========================================================================
 	// MODAL: CARGAR ESCENA
 	// =========================================================================
+	ImGui::SetNextWindowViewport(mainViewport->ID);
 	ImGui::SetNextWindowPos(mainCenter, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(500, 360), ImGuiCond_FirstUseEver);
-	if (ImGui::BeginPopupModal("Load Scene", nullptr, ImGuiWindowFlags_None))
+	if (ImGui::BeginPopupModal("Load Scene", nullptr, ImGuiWindowFlags_NoSavedSettings))
 	{
 		std::string scenesDir = FileSystem::SCENES_DIR;
 		ImGui::TextDisabled("Carpeta de escenas: %s", scenesDir.c_str());
