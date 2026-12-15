@@ -70,6 +70,9 @@ GameObject& GameObject::operator=(const GameObject& other)
 
 std::unique_ptr<GameObject> GameObject::Duplicate(const std::string& newName) const
 {
+    #ifdef _DEBUG
+        ZoneScoped;
+    #endif
     auto clone = std::make_unique<GameObject>(*this);
     if (!newName.empty())
     {

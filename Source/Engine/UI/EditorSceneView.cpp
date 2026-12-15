@@ -801,6 +801,9 @@ void ModuleUI::HandleSceneSelection(const ImVec2& imagePos, const ImVec2& imageS
 
 void ModuleUI::HandleToolShortcuts()
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	// Con Scene o Hierarchy enfocadas y sin modificadores. Con el clic derecho pulsado, las letras son de la cámara
 	const ImGuiIO& io = ImGui::GetIO();
 	if (!sceneOrHierarchyFocused || io.WantTextInput || io.KeyCtrl || io.KeyAlt) return;

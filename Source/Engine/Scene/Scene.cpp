@@ -431,6 +431,9 @@ void Scene::ProcessPendingDestructions()
 
 GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	if (target == nullptr || !OwnsObject(target))
 	{
 		LOG_WARNING("[Scene] No se puede duplicar: GameObject nulo o no pertenece a la escena.");

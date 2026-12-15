@@ -534,6 +534,10 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 
 void ModuleUI::HierarchyRowClicked(GameObject* node)
 {
+	#ifdef _DEBUG
+	#include <tracy/Tracy.hpp>
+	#endif
+
 	Scene* scene = Engine::GetInstance().scene.get();
 	if (!scene || !node) return;
 
@@ -565,6 +569,10 @@ void ModuleUI::HierarchyRowClicked(GameObject* node)
 
 void ModuleUI::DrawCreateMenuItems(GameObject* parent)
 {
+	#ifdef _DEBUG
+	#include <tracy/Tracy.hpp>
+	#endif
+
 	Scene* scene = Engine::GetInstance().scene.get();
 	if (scene == nullptr) return;
 

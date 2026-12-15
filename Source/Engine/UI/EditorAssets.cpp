@@ -24,6 +24,11 @@
 #include <filesystem>
 #include <functional>
 
+#ifdef _DEBUG
+#include <tracy/Tracy.hpp>
+#endif
+
+
 using EditorWidgets::FlatButton;
 using EditorWidgets::IconTooltip;
 
@@ -450,6 +455,9 @@ void ModuleUI::CommitAssetRename()
 // =====================================================================================
 void ModuleUI::DrawAssetsPanel()
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	assetsFocused = false;
 	if (!showAssets) return;
 
@@ -1364,6 +1372,9 @@ void ModuleUI::ShowAssetInInspector(const std::string& path)
 // =====================================================================================
 void ModuleUI::DrawResourcesPanel()
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	if (!showResources) return;
 
 	DockNextToConsoleFirstTime();

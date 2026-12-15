@@ -2,6 +2,10 @@
 
 #include <algorithm>
 
+#ifdef _DEBUG
+#include <tracy/Tracy.hpp>
+#endif
+
 // Selección de la escena y pertenencia de los GameObjects
 
 bool Scene::OwnsObject(const GameObject* object) const
@@ -32,6 +36,9 @@ bool Scene::IsInSelectedHierarchy(const GameObject* object) const
 
 void Scene::Select(GameObject* object)
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	const bool valid = OwnsObject(object);
 	if (!valid && selection.empty()) return;
 
@@ -134,6 +141,9 @@ void Scene::SelectByUIDs(const std::vector<uint64_t>& uids, uint64_t activeUID)
 
 std::vector<GameObject*> Scene::DuplicateSelection()
 {
+	#ifdef _DEBUG
+		ZoneScoped;
+	#endif
 	const std::vector<GameObject*> originals = GetTopLevelSelection();
 	std::vector<GameObject*> copies;
 	copies.reserve(originals.size());
