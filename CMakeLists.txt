@@ -75,6 +75,9 @@ add_executable(MotorVideojuego ${SOURCES} Source/Engine/Version.h.in)
 # Release sin ventana de consola
 target_link_options(MotorVideojuego PRIVATE $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup>)
 target_include_directories(MotorVideojuego PRIVATE ${CMAKE_BINARY_DIR}/generated)
+# Utils/TracyMemory.cpp: con Tracy on-demand no cuesta nada mientras el perfilador no esté conectado
+option(ENGINE_TRACY_MEMORY "Registrar en Tracy cada new/delete (solo Debug)" ON)
+target_compile_definitions(MotorVideojuego PRIVATE $<$<BOOL:${ENGINE_TRACY_MEMORY}>:ENGINE_TRACY_MEMORY>)
 
 
 target_link_libraries(MotorVideojuego PRIVATE 

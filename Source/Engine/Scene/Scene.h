@@ -93,7 +93,10 @@ public:
 	bool OwnsObject(const GameObject* object) const;
 	GameObject* FindByUID(uint64_t uid) const;
 
+	// baseName si está libre; si no, baseName + " (n)" con n = mayor índice usado + 1
 	std::string MakeUniqueName(const std::string& baseName) const;
+	// Nombre de una copia, como Unity: "Cube" o "Cube (2)" -> "Cube (n)" con n = mayor índice usado + 1 (sin encadenar sufijos)
+	std::string MakeDuplicateName(const std::string& sourceName) const;
 	GameObject* Register(std::unique_ptr<GameObject> newObj, GameObject* parent = nullptr);
 
 	// Space Partitioning (Octree para objetos Static)
@@ -156,6 +159,10 @@ public:
 private:
 
 	void ProcessPendingDestructions();
+	// Copia 'target' y su jerarquía sin LOG ni tocar la selección (lo hacen DuplicateGameObject y DuplicateSelection)
+	GameObject* DuplicateHierarchy(GameObject* target, GameObject* parent);
+	// Encola 'target' y su jerarquía para destruirlos sin soltarlo de su padre; devuelve cuántos (0 si no es de la escena)
+	size_t MarkHierarchyForDestruction(GameObject* target);
 	void ProcessPendingSceneChange();
 	void RestorePlaySnapshot();
 	void RestoreUndoSnapshot();

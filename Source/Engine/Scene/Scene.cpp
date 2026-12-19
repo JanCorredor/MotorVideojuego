@@ -6,6 +6,7 @@
 #include "../Render/Render.h"
 #include "../Input/Input.h"
 #include "../../Utils/Log.h"
+#include "../../Utils/PerfTimer.h"
 #include "GameObjects/Components/TransformComponent.h"
 #include "GameObjects/Components/MeshComponent.h"
 #include "GameObjects/Components/MaterialComponent.h"
@@ -27,6 +28,56 @@
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
 #endif
+
+namespace
+{
+	// Con más cifras el índice no cabe con holgura en un long long: ese "(n)" se trata como parte del nombre
+	constexpr size_t MAX_NAME_INDEX_DIGITS = 18;
+
+	// Longitud del nombre sin un sufijo final " (n)" (n solo cifras) y el índice en outIndex; sin sufijo, la longitud entera
+	size_t NameBaseLength(const std::string& name, long long& outIndex)
+	{
+		const size_t size = name.size();
+		if (size < 4 || name[size - 1] != ')') return size;
+
+		size_t digitsBegin = size - 1;
+		while (digitsBegin > 0 && size - 1 - digitsBegin <= MAX_NAME_INDEX_DIGITS && name[digitsBegin - 1] >= '0' && name[digitsBegin - 1] <= '9')
+		{
+			--digitsBegin;
+		}
+		const size_t digits = size - 1 - digitsBegin;
+		if (digits == 0 || digits > MAX_NAME_INDEX_DIGITS || digitsBegin < 2 || name[digitsBegin - 1] != '(' || name[digitsBegin - 2] != ' ')
+		{
+			return size;
+		}
+
+		long long index = 0;
+		for (size_t i = digitsBegin; i < size - 1; ++i) index = index * 10 + (name[i] - '0');
+		outIndex = index;
+		return digitsBegin - 2;
+	}
+
+	// Una pasada por la escena comparando caracteres, sin copiar nombres ni reservar memoria:
+	// baseUsed = algún objeto se llama 'base'; devuelve el mayor n de los "base (n)" (-1 si no hay ninguno)
+	long long FindHighestNameIndex(const std::vector<std::unique_ptr<GameObject>>& entities, const std::string& base, bool& baseUsed)
+	{
+		baseUsed = false;
+		long long highest = -1;
+		for (const std::unique_ptr<GameObject>& entity : entities)
+		{
+			const std::string& name = entity->GetName();
+			if (name.size() < base.size() || name.compare(0, base.size(), base) != 0) continue;
+			if (name.size() == base.size())
+			{
+				baseUsed = true;
+				continue;
+			}
+			long long index = -1;
+			if (NameBaseLength(name, index) == base.size() && index > highest) highest = index;
+		}
+		return highest;
+	}
+}
 
 
 Scene::Scene() : Module()
@@ -131,6 +182,9 @@ bool Scene::Update(float dt)
 	{
 		RebuildSpacePartitioning();
 	}
+#ifdef _DEBUG
+	TracyPlot("GameObjects", (int64_t)sceneEntities.size());
+#endif
 	return true;
 }
 
@@ -149,7 +203,7 @@ bool Scene::CleanUp()
 	{
 		SaveEditorState();
 	}
-	playSnapshot.clear();
+	std::string().swap(playSnapshot); // clear() conservaría la capacidad: una escena entera
 	pendingPlayRestore = false;
 	octree.Clear();
 	isLoadingOrInitializing = true;
@@ -166,31 +220,37 @@ void Scene::ClearScene()
 	selected = nullptr;
 	gameCameraPtr = nullptr;
 
-	// Se desenganchan los hijos de la raíz antes de liberar la memoria
-	while (!sceneRoot.GetChildren().empty())
-	{
-		sceneRoot.RemoveChild(sceneRoot.GetChildren().back());
-	}
+	// Se desenganchan los hijos de la raíz antes de liberar la memoria, de una pasada: RemoveChild uno a uno era
+	// O(hijos²) y cada deshacer, cargar o nueva escena pasa por aquí
+	std::vector<GameObject*> rootChildren = sceneRoot.GetChildren();
+	std::sort(rootChildren.begin(), rootChildren.end());
+	sceneRoot.RemoveChildren(rootChildren);
 	objectsByUID.clear();
 	sceneEntities.clear();
 }
 
 std::string Scene::MakeUniqueName(const std::string& baseName) const
 {
-	// Un conjunto con los nombres usados: una pasada por la escena y no una por candidato
-	std::unordered_set<std::string> usedNames;
-	usedNames.reserve(sceneEntities.size());
-	for (const std::unique_ptr<GameObject>& entity : sceneEntities)
-	{
-		usedNames.insert(entity->GetName());
-	}
-	if (usedNames.find(baseName) == usedNames.end()) return baseName;
+	// Mayor índice + 1 y no el primer hueco: así basta una pasada sin guardar los nombres usados
+	bool baseUsed = false;
+	const long long highest = FindHighestNameIndex(sceneEntities, baseName, baseUsed);
+	if (!baseUsed) return baseName;
+	return baseName + " (" + std::to_string(std::max(highest, 0LL) + 1) + ")";
+}
 
-	for (int index = 1;; ++index)
-	{
-		std::string candidate = baseName + " (" + std::to_string(index) + ")";
-		if (usedNames.find(candidate) == usedNames.end()) return candidate;
-	}
+std::string Scene::MakeDuplicateName(const std::string& sourceName) const
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+	// Se quita el sufijo del original: duplicar "Cube (1)" da "Cube (2)" y no "Cube (1) (1)", que crecía con cada Ctrl+D
+	long long sourceIndex = -1;
+	const std::string base = sourceName.substr(0, NameBaseLength(sourceName, sourceIndex));
+
+	bool baseUsed = false;
+	const long long highest = FindHighestNameIndex(sceneEntities, base, baseUsed);
+	if (!baseUsed && highest < 0) return base;
+	return base + " (" + std::to_string(std::max(highest, 0LL) + 1) + ")";
 }
 
 GameObject* Scene::Register(std::unique_ptr<GameObject> newObj, GameObject* parent)
@@ -341,62 +401,62 @@ void Scene::OnResourcesRemoved(const std::vector<UID>& uids)
 
 void Scene::DestroyGameObject(GameObject* target)
 {
-	
-	if (target == nullptr || target == &sceneRoot) return;
+	PerfTimer timer;
+	const size_t marked = MarkHierarchyForDestruction(target);
+	if (marked == 0) return;
 
-	// Verificar pertenencia real a la escena
-	if (!OwnsObject(target)) return;
+	// Desvinculación inmediata del padre superior (sin recalcular su transform: se va a liberar)
+	if (target->GetParent()) target->GetParent()->RemoveChildren({ target });
 
-	std::vector<GameObject*> toDestroy;
-	std::stack<GameObject*> stack;
-	stack.push(target);
+	MarkSceneDirty();
+	// La memoria sigue viva hasta ProcessPendingDestructions: el nombre aún se puede leer
+	LOG("[Scene] GameObject '%.64s' y %zu descendiente(s) marcados para eliminación segura (%.2f ms)",
+		target->GetName().c_str(), marked - 1, timer.ReadMs());
+}
 
-	while (!stack.empty())
+size_t Scene::MarkHierarchyForDestruction(GameObject* target)
+{
+	if (target == nullptr || target == &sceneRoot || !OwnsObject(target)) return 0;
+
+	// El subárbol se encola directamente en pendingDestruction (sin pila aparte). No hace falta buscar repetidos:
+	// lo encolado sale de objectsByUID al momento y OwnsObject lo rechaza si se vuelve a pedir
+	const size_t first = pendingDestruction.size();
+	pendingDestruction.push_back(target);
+	for (size_t i = first; i < pendingDestruction.size(); ++i)
 	{
-		GameObject* node = stack.top();
-		stack.pop();
-		if (!node) continue;
-
-		toDestroy.push_back(node);
-		for (GameObject* child : node->GetChildren())
+		const std::vector<GameObject*>& children = pendingDestruction[i]->GetChildren();
+		for (GameObject* child : children)
 		{
-			stack.push(child);
+			if (child) pendingDestruction.push_back(child);
 		}
 	}
-	std::reverse(toDestroy.begin(), toDestroy.end());
+	const size_t last = pendingDestruction.size();
 
-	for (GameObject* obj : toDestroy)
+	// Selección en lote: se quitan del conjunto y la lista se filtra una sola vez contra él
+	if (!selectionSet.empty())
 	{
-		RemoveFromSelection(obj);
+		size_t removed = 0;
+		for (size_t i = first; i < last; ++i) removed += selectionSet.erase(pendingDestruction[i]);
+		if (removed > 0)
+		{
+			selection.erase(std::remove_if(selection.begin(), selection.end(),
+				[this](GameObject* object) { return selectionSet.count(object) == 0; }), selection.end());
+			if (selected != nullptr && selectionSet.count(selected) == 0) selected = selection.empty() ? nullptr : selection.back();
+			selectionRevision++;
+		}
 	}
 
-	// Si la cámara de juego estuviera en el subárbol, desvincularla para no dejar puntero colgante
-	for (GameObject* obj : toDestroy)
+	for (size_t i = first; i < last; ++i)
 	{
+		GameObject* obj = pendingDestruction[i];
+		// Si la cámara de juego estuviera en el subárbol, desvincularla para no dejar puntero colgante
 		if (gameCameraPtr == obj) gameCameraPtr = nullptr;
-	}
-
-	// Desvinculación inmediata del padre superior
-	if (target->GetParent())
-	{
-		target->GetParent()->RemoveChild(target);
-	}
-
-	for (GameObject* obj : toDestroy)
-	{
-		if (std::find(pendingDestruction.begin(), pendingDestruction.end(), obj) == pendingDestruction.end())
-		{
-			pendingDestruction.push_back(obj);
-		}
 
 		// Sale del mapa ya: deja de pertenecer a la escena aunque la memoria se libere en el siguiente frame
 		const auto it = objectsByUID.find((uint64_t)obj->GetUUID());
 		if (it != objectsByUID.end() && it->second == obj) objectsByUID.erase(it);
 	}
-
-	LOG("[Scene] GameObject '%s' y %zu descendiente(s) marcados para eliminación segura",
-		target->GetName().c_str(), toDestroy.size() - 1);
-	MarkSceneDirty();
+	return last - first;
 }
 
 void Scene::ProcessPendingDestructions()
@@ -440,6 +500,28 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		return nullptr;
 	}
 
+	PerfTimer timer;
+	const size_t countBefore = sceneEntities.size();
+	GameObject* duplicatedRoot = DuplicateHierarchy(target, parent);
+
+	SetSelected(duplicatedRoot);
+	if (duplicatedRoot)
+	{
+		LOG("[Scene] GameObject '%.64s' duplicado como '%.64s' (%zu GameObjects) en %.2f ms (Total entidades: %zu)",
+			target->GetName().c_str(), duplicatedRoot->GetName().c_str(), sceneEntities.size() - countBefore,
+			timer.ReadMs(), sceneEntities.size());
+	}
+
+	return duplicatedRoot;
+}
+
+GameObject* Scene::DuplicateHierarchy(GameObject* target, GameObject* parent)
+{
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+	if (target == nullptr || !OwnsObject(target)) return nullptr;
+
 	GameObject* targetParent = (parent != nullptr) ? parent : target->GetParent();
 	if (targetParent == nullptr)
 	{
@@ -452,14 +534,14 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		GameObject* parentNode;
 	};
 
-	std::stack<DuplicateTask> stack;
-	stack.push({ target, targetParent });
+	std::vector<DuplicateTask> stack;
+	stack.push_back({ target, targetParent });
 	GameObject* duplicatedRoot = nullptr;
 
 	while (!stack.empty())
 	{
-		DuplicateTask current = stack.top();
-		stack.pop();
+		DuplicateTask current = stack.back();
+		stack.pop_back();
 
 		GameObject* src = current.src;
 		GameObject* parentNode = current.parentNode;
@@ -469,7 +551,7 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		std::unique_ptr<GameObject> clone = src->Duplicate();
 		if (duplicatedRoot == nullptr)
 		{
-			clone->SetName(MakeUniqueName(src->GetName()));
+			clone->SetName(MakeDuplicateName(src->GetName()));
 		}
 		GameObject* registeredClone = Register(std::move(clone), parentNode);
 
@@ -481,15 +563,8 @@ GameObject* Scene::DuplicateGameObject(GameObject* target, GameObject* parent)
 		const std::vector<GameObject*>& children = src->GetChildren();
 		for (size_t i = children.size(); i > 0; --i)
 		{
-			stack.push({ children[i - 1], registeredClone });
+			stack.push_back({ children[i - 1], registeredClone });
 		}
-	}
-
-	SetSelected(duplicatedRoot);
-	if (duplicatedRoot)
-	{
-		LOG("[Scene] GameObject '%s' duplicado como '%s' (Total entidades: %zu)",
-			target->GetName().c_str(), duplicatedRoot->GetName().c_str(), sceneEntities.size());
 	}
 
 	return duplicatedRoot;

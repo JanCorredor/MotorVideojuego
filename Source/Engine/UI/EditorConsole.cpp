@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <string>
 
 #ifdef _DEBUG
@@ -167,54 +168,78 @@ void ModuleUI::DrawConsolePanel()
 
 	ImGui::BeginChild("LogScrollRegion", ImVec2(0, listHeight), false, ImGuiWindowFlags_HorizontalScrollbar);
 
+	// Clipper: solo se copia y se mide el texto de las filas visibles (todas miden lo mismo)
 	LogEntry entry;
-	for (size_t viewIdx = 0; viewIdx < consoleViewCache.size(); ++viewIdx)
+	ImGuiListClipper clipper;
+	clipper.Begin((int)consoleViewCache.size());
+	while (clipper.Step())
 	{
-		const ConsoleDisplayItem& item = consoleViewCache[viewIdx];
-		if (!logSys.GetEntry(item.logIndex, entry)) continue;
-
-		ImVec4 textColor;
-		const char* typeTag = ICON_FA_CIRCLE_INFO;
-		switch (entry.type)
+		for (int viewIdx = clipper.DisplayStart; viewIdx < clipper.DisplayEnd; ++viewIdx)
 		{
-		case LogType::Info:
-			textColor = EditorPalette::LEVEL_INFO;
-			typeTag = ICON_FA_CIRCLE_INFO;
-			break;
-		case LogType::Warning:
-			textColor = EditorPalette::LEVEL_WARNING;
-			typeTag = ICON_FA_TRIANGLE_EXCLAMATION;
-			break;
-		case LogType::Error:
-			textColor = EditorPalette::LEVEL_ERROR;
-			typeTag = ICON_FA_CIRCLE_XMARK;
-			break;
-		}
+			const ConsoleDisplayItem& item = consoleViewCache[viewIdx];
+			if (!logSys.GetEntry(item.logIndex, entry))
+			{
+				// La entrada ya no existe (log limpiado): se reserva su altura para no romper el clipper
+				ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
+				continue;
+			}
 
-		ImGui::PushID(item.logIndex);
+			ImVec4 textColor;
+			const char* typeTag = ICON_FA_CIRCLE_INFO;
+			switch (entry.type)
+			{
+			case LogType::Info:
+				textColor = EditorPalette::LEVEL_INFO;
+				typeTag = ICON_FA_CIRCLE_INFO;
+				break;
+			case LogType::Warning:
+				textColor = EditorPalette::LEVEL_WARNING;
+				typeTag = ICON_FA_TRIANGLE_EXCLAMATION;
+				break;
+			case LogType::Error:
+				textColor = EditorPalette::LEVEL_ERROR;
+				typeTag = ICON_FA_CIRCLE_XMARK;
+				break;
+			}
 
-		bool isSelected = (selectedLogIndex == item.logIndex);
+			ImGui::PushID(item.logIndex);
 
-		ImGui::TextDisabled("[%s]", entry.timestamp.c_str());
-		ImGui::SameLine();
+			bool isSelected = (selectedLogIndex == item.logIndex);
 
-		ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-		ImGui::TextUnformatted(typeTag);
-		ImGui::PopStyleColor();
-		ImGui::SameLine();
-
-		if (collapseLogs && item.collapsedCount > 1)
-		{
-			ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.4f, 1.0f), "[x%d]", item.collapsedCount);
+			ImGui::TextDisabled("[%s]", entry.timestamp.c_str());
 			ImGui::SameLine();
-		}
 
-		if (ImGui::Selectable(entry.text.c_str(), isSelected))
-		{
-			selectedLogIndex = isSelected ? -1 : item.logIndex;
-		}
+			ImGui::PushStyleColor(ImGuiCol_Text, textColor);
+			ImGui::TextUnformatted(typeTag);
+			ImGui::PopStyleColor();
+			ImGui::SameLine();
 
-		ImGui::PopID();
+			if (collapseLogs && item.collapsedCount > 1)
+			{
+				ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.4f, 1.0f), "[x%d]", item.collapsedCount);
+				ImGui::SameLine();
+			}
+
+			// Una sola línea por fila (altura uniforme para el clipper); el texto completo está en el panel de detalle
+			const char* textBegin = entry.text.c_str();
+			const char* textEnd = textBegin + strcspn(textBegin, "\r\n");
+			const ImVec2 rowPos = ImGui::GetCursorScreenPos();
+			if (ImGui::Selectable("##LogRow", isSelected))
+			{
+				selectedLogIndex = isSelected ? -1 : item.logIndex;
+			}
+			ImGui::SetCursorScreenPos(rowPos);
+			ImGui::TextUnformatted(textBegin, textEnd);
+			if (*textEnd != 0)
+			{
+				const int moreLines = (int)std::count(textEnd, textBegin + entry.text.size(), (char)10);
+				ImGui::SameLine();
+				if (moreLines > 0) ImGui::TextDisabled("[+%d lineas]", moreLines);
+				else ImGui::TextDisabled("[...]");
+			}
+
+			ImGui::PopID();
+		}
 	}
 
 	if (scrollToBottom || (autoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()))

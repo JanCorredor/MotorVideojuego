@@ -65,13 +65,13 @@ private:
 	void HandleToolShortcuts();
 	void DrawGamePanel();
 	void DrawHierarchyPanel();
-	bool DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren);
+	bool DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren, bool isOpen, int depth);
 	// Clic en una fila: normal = solo ese, Ctrl = alterna, Shift = rango desde el último clic
 	void HierarchyRowClicked(GameObject* node);
 	void DrawCreateMenuItems(GameObject* parent); // Create Empty, Camera y primitivas (con Undo)
 	void BeginRename(GameObject* object);
 	void CommitRename();
-	std::vector<GameObject*> DraggedHierarchyObjects(GameObject* dropped) const;
+	std::vector<GameObject*> DraggedHierarchyObjects(GameObject* dropped, bool sortRows) const;
 	void HandleHierarchyKeyboard();
 	void DrawInspectorPanel();
 	void DrawTransformInspector(GameObject* selectedGameObject);
@@ -114,8 +114,8 @@ private:
 	void ReleaseThumbnails();
 	void BeginAssetRename(const std::string& path);
 	void CommitAssetRename();
-	std::vector<FileSystem::DirectoryEntry> GetCachedDirectory(const std::string& folder);
-	std::vector<FileSystem::DirectoryEntry> GetAssetsSearchResults();
+	const std::vector<FileSystem::DirectoryEntry>& GetCachedDirectory(const std::string& folder);
+	const std::vector<FileSystem::DirectoryEntry>& GetAssetsSearchResults();
 	void InvalidateAssetsCache() { assetsCacheInvalid = true; }
 	void DrawAssetInspector();                         // el Inspector cuando hay un asset seleccionado
 	void ShowAssetInInspector(const std::string& path); // lo selecciona y abre su carpeta en Assets
@@ -166,7 +166,7 @@ private:
 	bool renameFocusPending = false;
 	bool hierarchyFocused = false;
 	std::unordered_map<uint64_t, bool> pendingOpenState; // abrir / cerrar con las flechas
-	std::unordered_set<uint64_t> openHierarchyNodes;      // nodos desplegados el último frame
+	std::unordered_set<uint64_t> openHierarchyNodes;      // nodos desplegados (fuente de verdad del árbol)
 	// Rectángulo de selección: clic en la imagen pendiente de saber si es clic o arrastre
 	bool marqueePending = false;
 	bool marqueeActive = false;
@@ -200,6 +200,13 @@ private:
 	// Selección por rangos: filas visibles por UID (no punteros: entre frames se pueden borrar objetos)
 	std::vector<uint64_t> hierarchyRows;
 	std::vector<uint64_t> previousHierarchyRows;
+	// Filas visibles aplanadas (para el clipper) y su pila de recorrido: se reutilizan entre frames
+	struct HierarchyFlatRow { GameObject* node; int depth; bool hasChildren; bool open; };
+	std::vector<HierarchyFlatRow> hierarchyFlat;
+	std::vector<std::pair<GameObject*, int>> hierarchyStack;
+	mutable std::unordered_map<uint64_t, size_t> hierarchyRowIndex; // UID -> fila de previousHierarchyRows
+	mutable int hierarchyRowIndexFrame = -1;
+	size_t hierarchyPruneThreshold = 256; // tamaño de openHierarchyNodes a partir del cual se purga
 	uint64_t hierarchyRangeAnchorUID = 0;
 	uint64_t pendingHierarchyClickUID = 0; // clic sobre una fila de una selección múltiple: se decide al soltar
 

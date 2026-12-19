@@ -4,6 +4,11 @@
 #include "../Scene/GameObjects/GameObject.h"
 #include "../Scene/GameObjects/Components/TransformComponent.h"
 #include "../../Utils/Log.h"
+#include "../../Utils/PerfTimer.h"
+
+#ifdef _DEBUG
+#include <tracy/Tracy.hpp>
+#endif
 
 namespace
 {
@@ -51,6 +56,10 @@ void UndoSystem::ApplyTransforms(const std::vector<TransformState>& states)
 
 UndoSystem::Entry UndoSystem::CaptureSnapshot(const std::string& name)
 {
+#ifdef _DEBUG
+	ZoneScopedN("Undo snapshot");
+#endif
+	PerfTimer timer;
 	Entry entry;
 	entry.kind = Kind::Snapshot;
 	entry.name = name;
@@ -60,6 +69,7 @@ UndoSystem::Entry UndoSystem::CaptureSnapshot(const std::string& name)
 		entry.selection = scene->GetSelectionUIDs();
 		entry.active = scene->GetSelected() ? static_cast<uint64_t>(scene->GetSelected()->GetUUID()) : 0;
 	}
+	lastCaptureMs = timer.ReadMs();
 	return entry;
 }
 
@@ -81,9 +91,51 @@ bool UndoSystem::IsBlocked() const
 void UndoSystem::Push(Entry&& entry)
 {
 	if (entry.kind == Kind::Snapshot && entry.sceneText.empty()) return; // la copia falló
+	// dump() deja hasta media copia de capacidad sobrante: con muchas copias guardadas se nota
+	entry.sceneText.shrink_to_fit();
 	undoStack.push_back(std::move(entry));
-	if (undoStack.size() > MAX_ENTRIES) undoStack.erase(undoStack.begin());
 	redoStack.clear();
+	TrimHistory(undoStack);
+	PlotSnapshotBytes();
+}
+
+void UndoSystem::TrimHistory(const std::vector<Entry>& grown)
+{
+	// Lo más prescindible es lo más antiguo de Deshacer; el principio de Rehacer es el estado en el que estaba el
+	// usuario antes de deshacer, así que va después. Las entradas Transform se quitan en orden aunque no liberen
+	// bytes: el historial es lineal y no se puede saltar una del medio
+	size_t bytes = GetSnapshotBytes();
+	const size_t minUndo = (&grown == &undoStack) ? 1 : 0;
+	const size_t minRedo = (&grown == &redoStack) ? 1 : 0;
+
+	// Se cuentan primero y se borran de una vez: erase del principio, entrada a entrada, movería el resto cada vez
+	size_t dropUndo = 0;
+	while (undoStack.size() - dropUndo > minUndo && (undoStack.size() - dropUndo > MAX_ENTRIES || bytes > MAX_SNAPSHOT_BYTES))
+	{
+		bytes -= undoStack[dropUndo++].sceneText.capacity();
+	}
+	size_t dropRedo = 0;
+	while (redoStack.size() - dropRedo > minRedo && (redoStack.size() - dropRedo > MAX_ENTRIES || bytes > MAX_SNAPSHOT_BYTES))
+	{
+		bytes -= redoStack[dropRedo++].sceneText.capacity();
+	}
+	if (dropUndo > 0) undoStack.erase(undoStack.begin(), undoStack.begin() + dropUndo);
+	if (dropRedo > 0) redoStack.erase(redoStack.begin(), redoStack.begin() + dropRedo);
+}
+
+size_t UndoSystem::GetSnapshotBytes() const
+{
+	size_t bytes = 0;
+	for (const Entry& entry : undoStack) bytes += entry.sceneText.capacity();
+	for (const Entry& entry : redoStack) bytes += entry.sceneText.capacity();
+	return bytes;
+}
+
+void UndoSystem::PlotSnapshotBytes() const
+{
+#ifdef _DEBUG
+	TracyPlot("Undo MB", (double)GetSnapshotBytes() / (1024.0 * 1024.0));
+#endif
 }
 
 void UndoSystem::CancelPending()
@@ -190,9 +242,12 @@ void UndoSystem::Undo()
 	{
 		// El estado actual pasa a Rehacer
 		Entry current = CaptureSnapshot(entry.name);
+		current.sceneText.shrink_to_fit();
 		RestoreSnapshot(entry);
 		redoStack.push_back(std::move(current));
 	}
+	TrimHistory(redoStack);
+	PlotSnapshotBytes();
 	LOG("[Editor] Deshacer: %s", redoStack.back().name.c_str());
 }
 
@@ -212,9 +267,12 @@ void UndoSystem::Redo()
 	else
 	{
 		Entry current = CaptureSnapshot(entry.name);
+		current.sceneText.shrink_to_fit();
 		RestoreSnapshot(entry);
 		undoStack.push_back(std::move(current));
 	}
+	TrimHistory(undoStack);
+	PlotSnapshotBytes();
 	LOG("[Editor] Rehacer: %s", undoStack.back().name.c_str());
 }
 
@@ -226,4 +284,5 @@ void UndoSystem::Clear()
 	pendingTransform = Entry();
 	editPending = false;
 	pendingEdit = Entry();
+	PlotSnapshotBytes();
 }

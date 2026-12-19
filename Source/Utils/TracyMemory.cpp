@@ -1,4 +1,4 @@
-#ifdef _DEBUG
+#if defined(_DEBUG) && defined(ENGINE_TRACY_MEMORY)
 
     #include <cstdlib>
     #include <new>

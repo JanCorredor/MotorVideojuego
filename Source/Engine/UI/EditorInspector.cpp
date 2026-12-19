@@ -255,7 +255,7 @@ void ModuleUI::DrawInspectorPanel()
 				// Drag & Drop Source en la cabecera del componente (para mover de orden o arrastrar a otro GameObject)
 				if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
 				{
-					ComponentDragPayload payload{ selectedGameObject, compType };
+					ComponentDragPayload payload{ (uint64_t)selectedGameObject->GetUUID(), compType };
 					ImGui::SetDragDropPayload("INSPECTOR_COMPONENT", &payload, sizeof(ComponentDragPayload));
 					ImGui::Text("Mover / Copiar '%s'", GetComponentTypeName(compType));
 					ImGui::EndDragDropSource();
@@ -266,18 +266,19 @@ void ModuleUI::DrawInspectorPanel()
 				{
 					if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("INSPECTOR_COMPONENT"))
 					{
-						const ComponentDragPayload* data = static_cast<const ComponentDragPayload*>(payload->Data);
-						if (data)
+						const ComponentDragPayload* data = (payload->DataSize == sizeof(ComponentDragPayload)) ? static_cast<const ComponentDragPayload*>(payload->Data) : nullptr;
+						GameObject* sourceObject = (data && scene) ? scene->FindByUID(data->sourceUID) : nullptr;
+						if (data && sourceObject)
 						{
-							if (data->sourceObject == selectedGameObject && data->type != compType)
+							if (sourceObject == selectedGameObject && data->type != compType)
 							{
 								undo.RecordSnapshot("Reordenar componentes");
 								selectedGameObject->SwapComponentOrder(data->type, compType);
 								orderChangedOrRemoved = true;
 							}
-							else if (data->sourceObject && data->sourceObject != selectedGameObject)
+							else if (sourceObject != selectedGameObject)
 							{
-								if (const Component* foreignComp = data->sourceObject->GetComponentByType(data->type))
+								if (const Component* foreignComp = sourceObject->GetComponentByType(data->type))
 								{
 									pasteComponentToSelected(foreignComp);
 									orderChangedOrRemoved = true;

@@ -1,4 +1,6 @@
 #include "Scene.h"
+#include "../../Utils/Log.h"
+#include "../../Utils/PerfTimer.h"
 
 #include <algorithm>
 
@@ -144,27 +146,82 @@ std::vector<GameObject*> Scene::DuplicateSelection()
 	#ifdef _DEBUG
 		ZoneScoped;
 	#endif
+	PerfTimer timer;
+	const size_t countBefore = sceneEntities.size();
 	const std::vector<GameObject*> originals = GetTopLevelSelection();
 	std::vector<GameObject*> copies;
 	copies.reserve(originals.size());
 	GameObject* activeCopy = nullptr;
+	const GameObject* firstOriginal = nullptr;
 	for (GameObject* original : originals)
 	{
-		GameObject* copy = DuplicateGameObject(original);
+		// Sin tocar la selección por el camino: 'selected' sigue siendo el original activo
+		GameObject* copy = DuplicateHierarchy(original, nullptr);
 		if (!copy) continue;
+		if (copies.empty()) firstOriginal = original;
 		copies.push_back(copy);
 		if (original == selected) activeCopy = copy;
 	}
-	if (!copies.empty()) SetSelection(copies, activeCopy);
+	if (copies.empty()) return copies;
+
+	SetSelection(copies, activeCopy);
+	// Un solo LOG por acción: uno por objeto llenaba la Console al duplicar cientos
+	if (copies.size() == 1)
+	{
+		LOG("[Scene] GameObject '%.64s' duplicado como '%.64s' (%zu GameObjects) en %.2f ms (Total entidades: %zu)",
+			firstOriginal->GetName().c_str(), copies.front()->GetName().c_str(), sceneEntities.size() - countBefore,
+			timer.ReadMs(), sceneEntities.size());
+	}
+	else
+	{
+		LOG("[Scene] %zu objetos duplicados (%zu GameObjects) en %.2f ms (Total entidades: %zu)",
+			copies.size(), sceneEntities.size() - countBefore, timer.ReadMs(), sceneEntities.size());
+	}
 	return copies;
 }
 
 void Scene::DestroySelection()
 {
-	// Se copia antes: DestroyGameObject va sacando cada objeto de la selección
+#ifdef _DEBUG
+	ZoneScoped;
+#endif
+	PerfTimer timer;
 	const std::vector<GameObject*> targets = GetTopLevelSelection();
+	if (targets.empty()) return;
+
+	// Todo lo seleccionado cuelga de algún objetivo: la selección se vacía de una vez y no objeto a objeto
+	ClearSelection();
+
+	std::vector<GameObject*> marked;
+	marked.reserve(targets.size());
+	size_t destroyed = 0;
 	for (GameObject* target : targets)
 	{
-		DestroyGameObject(target);
+		const size_t count = MarkHierarchyForDestruction(target);
+		if (count == 0) continue;
+		destroyed += count;
+		marked.push_back(target);
+	}
+	if (marked.empty()) return;
+
+	// Se sueltan de su padre en lote: una pasada por los hijos de cada padre y no una por objetivo.
+	// Tras la primera, los demás objetivos del mismo padre ya no lo tienen y se saltan
+	const GameObject* firstTarget = marked.front(); // su memoria sigue viva hasta ProcessPendingDestructions
+	std::sort(marked.begin(), marked.end());
+	for (GameObject* target : marked)
+	{
+		if (GameObject* parent = target->GetParent()) parent->RemoveChildren(marked);
+	}
+
+	MarkSceneDirty();
+	if (marked.size() == 1)
+	{
+		LOG("[Scene] GameObject '%.64s' y %zu descendiente(s) marcados para eliminación segura (%.2f ms)",
+			firstTarget->GetName().c_str(), destroyed - 1, timer.ReadMs());
+	}
+	else
+	{
+		LOG("[Scene] %zu objetos (%zu GameObjects con sus descendientes) marcados para eliminación segura (%.2f ms)",
+			marked.size(), destroyed, timer.ReadMs());
 	}
 }

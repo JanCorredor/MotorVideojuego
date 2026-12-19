@@ -331,7 +331,7 @@ bool Scene::SavePlaySnapshot()
 	}
 	catch (const std::exception& e)
 	{
-		playSnapshot.clear();
+		std::string().swap(playSnapshot);
 		LOG_ERROR("[Scene] No se pudo copiar la escena antes del Play: %s", e.what());
 		return false;
 	}
@@ -347,7 +347,7 @@ void Scene::RestorePlaySnapshot()
 	const uint64_t activeUuid = selected ? (uint64_t)selected->GetUUID() : 0;
 
 	const nlohmann::json root = nlohmann::json::parse(playSnapshot, nullptr, false);
-	playSnapshot.clear();
+	std::string().swap(playSnapshot); // clear() conservaría la capacidad: una escena entera hasta el siguiente Play
 	// Sin estado del editor: la cámara del editor se queda donde está
 	if (!LoadFromJson(root, "copia del Play", nlohmann::json::object()))
 	{
@@ -426,8 +426,9 @@ void Scene::ProcessPendingSceneChange()
 	{
 		pendingUndoRestore = false;
 		if (pendingSceneChange == PendingSceneChange::None && !pendingPlayRestore) RestoreUndoSnapshot();
-		pendingUndoText.clear();
-		pendingUndoSelection.clear();
+		// Con swap se libera la memoria; clear() dejaría reservada una escena entera hasta el siguiente Ctrl+Z
+		std::string().swap(pendingUndoText);
+		std::vector<uint64_t>().swap(pendingUndoSelection);
 	}
 
 	// Se copian y se limpian antes: Load y NewScene podrían pedir otro cambio
@@ -455,7 +456,7 @@ void Scene::ProcessPendingSceneChange()
 	// Si esa carga falla, se restaura la escena de antes del Play como hacía Stop.
 	if (replaced)
 	{
-		playSnapshot.clear();
+		std::string().swap(playSnapshot);
 		LOG("[Scene] Restauración del Play descartada: se ha abierto otra escena");
 	}
 	else

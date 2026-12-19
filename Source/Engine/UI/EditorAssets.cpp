@@ -46,6 +46,10 @@ namespace
 	// Todos los ficheros de Assets (buscador y favoritos)
 	std::vector<std::string> allAssetFiles;
 	bool allAssetFilesValid = false;
+	// Resultado de la búsqueda cacheado (cada entrada hace un stat a disco): se rehace si cambia el texto, el filtro o el listado
+	std::vector<FileSystem::DirectoryEntry> assetsSearchResults;
+	std::string assetsSearchResultsKey;
+	bool assetsSearchResultsValid = false;
 
 	AssetKind GetAssetKind(const FileSystem::DirectoryEntry& entry)
 	{
@@ -260,7 +264,7 @@ void ModuleUI::ProcessPendingAssetOperations()
 // =====================================================================================
 // CACHÉ DE CARPETAS, SELECCIÓN Y ABRIR
 // =====================================================================================
-std::vector<FileSystem::DirectoryEntry> ModuleUI::GetCachedDirectory(const std::string& folder)
+const std::vector<FileSystem::DirectoryEntry>& ModuleUI::GetCachedDirectory(const std::string& folder)
 {
 	auto it = assetsDirectoryCache.find(folder);
 	if (it == assetsDirectoryCache.end())
@@ -273,10 +277,11 @@ std::vector<FileSystem::DirectoryEntry> ModuleUI::GetCachedDirectory(const std::
 			}), entries.end());
 		it = assetsDirectoryCache.emplace(folder, std::move(entries)).first;
 	}
-	return it->second; // copia: quien llama puede invalidar la caché
+	// Referencia estable en el frame: la caché solo se vacía al empezar el panel (InvalidateAssetsCache solo marca)
+	return it->second;
 }
 
-std::vector<FileSystem::DirectoryEntry> ModuleUI::GetAssetsSearchResults()
+const std::vector<FileSystem::DirectoryEntry>& ModuleUI::GetAssetsSearchResults()
 {
 	if (!allAssetFilesValid)
 	{
@@ -284,10 +289,15 @@ std::vector<FileSystem::DirectoryEntry> ModuleUI::GetAssetsSearchResults()
 		FileSystem::ListFilesRecursive(FileSystem::ASSETS_DIR, allAssetFiles);
 		std::sort(allAssetFiles.begin(), allAssetFiles.end(), FileSystem::LessCaseInsensitive);
 		allAssetFilesValid = true;
+		assetsSearchResultsValid = false;
 	}
 
 	const std::string searchLower = FileSystem::ToLower(assetsSearch);
-	std::vector<FileSystem::DirectoryEntry> results;
+	const std::string key = std::to_string(assetsFavorite) + '|' + searchLower;
+	if (assetsSearchResultsValid && key == assetsSearchResultsKey) return assetsSearchResults;
+
+	std::vector<FileSystem::DirectoryEntry>& results = assetsSearchResults;
+	results.clear();
 	for (const std::string& file : allAssetFiles)
 	{
 		if (FileSystem::GetExtensionLower(file) == FileSystem::META_EXTENSION) continue;
@@ -297,6 +307,8 @@ std::vector<FileSystem::DirectoryEntry> ModuleUI::GetAssetsSearchResults()
 		if (!searchLower.empty() && FileSystem::ToLower(FileSystem::GetFileName(file)).find(searchLower) == std::string::npos) continue;
 		results.push_back(MakeEntry(file));
 	}
+	assetsSearchResultsKey = key;
+	assetsSearchResultsValid = true;
 	return results;
 }
 
@@ -469,6 +481,7 @@ void ModuleUI::DrawAssetsPanel()
 	{
 		assetsDirectoryCache.clear();
 		allAssetFilesValid = false;
+		assetsSearchResultsValid = false;
 		assetsCacheTime = now;
 		assetsCacheInvalid = false;
 	}
@@ -600,7 +613,7 @@ void ModuleUI::DrawAssetsToolbar()
 
 void ModuleUI::DrawAssetsFolderTree(const std::string& folder)
 {
-	const std::vector<FileSystem::DirectoryEntry> entries = GetCachedDirectory(folder);
+	const std::vector<FileSystem::DirectoryEntry>& entries = GetCachedDirectory(folder);
 	const bool hasSubfolders = std::any_of(entries.begin(), entries.end(),
 		[](const FileSystem::DirectoryEntry& entry) { return entry.isDirectory; });
 
@@ -694,7 +707,7 @@ void ModuleUI::DrawAssetsContent()
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
 	ImGui::BeginChild("AssetsItems", ImVec2(0.0f, -bottomBarHeight), ImGuiChildFlags_AlwaysUseWindowPadding);
 	{
-		const std::vector<FileSystem::DirectoryEntry> entries = searching ? GetAssetsSearchResults() : GetCachedDirectory(assetsCurrentFolder);
+		const std::vector<FileSystem::DirectoryEntry>& entries = searching ? GetAssetsSearchResults() : GetCachedDirectory(assetsCurrentFolder);
 		if (entries.empty())
 		{
 			ImGui::TextDisabled(searching ? "No results" : "This folder is empty.\nDrag files from the OS file explorer to import them here.");

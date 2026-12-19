@@ -157,6 +157,10 @@ bool Engine::Update()
         ret = PostUpdate();
 
     FinishUpdate();
+#ifdef _DEBUG
+    // Fin del frame (espera del límite de FPS incluida): Tracy mide los ms por frame entre marcas
+    FrameMark;
+#endif
     return ret;
 }
 
@@ -346,6 +350,7 @@ void Engine::UpdateMemoryMetrics()
 	{
 		performanceData.processMemoryMB = (size_t)(pmc.WorkingSetSize / (1024 * 1024));
 		performanceData.processPeakMemoryMB = (size_t)(pmc.PeakWorkingSetSize / (1024 * 1024));
+		performanceData.processPrivateMemoryMB = (size_t)(pmc.PrivateUsage / (1024 * 1024));
 	}
 #endif
 

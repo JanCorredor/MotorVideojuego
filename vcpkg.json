@@ -18,7 +18,12 @@
     "sdl3",
     "devil",
     "assimp",
-    "tracy",
+    {
+      "name": "tracy",
+      "features": [
+        "on-demand"
+      ]
+    },
     "imguizmo",
     "nlohmann-json"
   ],

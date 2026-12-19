@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <cfloat>
 #include <string>
-#include <stack>
 #include <vector>
 
 #ifdef _DEBUG
@@ -104,72 +103,91 @@ void ModuleUI::DrawHierarchyPanel()
 			}
 
 			GameObject* root = scene->GetRoot();
-			if (root && searchFilter.IsActive())
+			const bool searching = searchFilter.IsActive();
+
+			// Abrir / cerrar de las flechas y desplegar hasta el seleccionado: se aplican al conjunto de abiertos
+			// (única fuente de verdad) antes de aplanar, así valen también para filas fuera de la vista
+			for (const auto& [pendingUID, pendingOpen] : pendingOpenState)
 			{
-				// Búsqueda: lista plana (en orden de la jerarquía) con los objetos cuyo nombre contiene el texto
-				std::stack<GameObject*> pending;
+				if (pendingOpen) openHierarchyNodes.insert(pendingUID);
+				else openHierarchyNodes.erase(pendingUID);
+			}
+			pendingOpenState.clear();
+			if (root && expandToSelectedInHierarchy && selected != nullptr && !searching)
+			{
+				for (const GameObject* ancestor = selected->GetParent(); ancestor && ancestor != root; ancestor = ancestor->GetParent())
+					openHierarchyNodes.insert((uint64_t)ancestor->GetUUID());
+			}
+
+			// Aplanado barato de las filas visibles (pila y vectores reutilizados entre frames)
+			hierarchyFlat.clear();
+			hierarchyStack.clear();
+			int selectedRow = -1, renamingRow = -1, clickRow = -1;
+			if (root)
+			{
 				const std::vector<GameObject*>& top = root->GetChildren();
-				for (size_t i = top.size(); i > 0; --i) pending.push(top[i - 1]);
-				while (!pending.empty())
+				for (size_t i = top.size(); i > 0; --i)
 				{
-					GameObject* node = pending.top();
-					pending.pop();
-					if (!node) continue;
-					if (searchFilter.PassFilter(node->GetName().c_str())) DrawHierarchyNode(node, selected, false);
-					const std::vector<GameObject*>& children = node->GetChildren();
-					for (size_t i = children.size(); i > 0; --i) pending.push(children[i - 1]);
+					if (top[i - 1] && (searching || top[i - 1]->GetParent() == root)) hierarchyStack.push_back({ top[i - 1], 0 });
 				}
 			}
-			else if (root)
+			while (!hierarchyStack.empty())
 			{
-				struct HierarchyStackItem
-				{
-					GameObject* node;
-					bool isTreePopMarker;
-				};
+				const auto [node, depth] = hierarchyStack.back();
+				hierarchyStack.pop_back();
 
-				std::stack<HierarchyStackItem> stack;
-				const std::vector<GameObject*> rootChildren = root->GetChildren();
-				for (size_t i = rootChildren.size(); i > 0; --i)
+				const std::vector<GameObject*>& children = node->GetChildren();
+				const uint64_t uid = (uint64_t)node->GetUUID();
+				// En la búsqueda la lista es plana: todo son hojas
+				const bool hasChildren = !searching && !children.empty();
+				const bool open = hasChildren && openHierarchyNodes.count(uid) > 0;
+
+				if (!searching || searchFilter.PassFilter(node->GetName().c_str()))
 				{
-					GameObject* child = rootChildren[i - 1];
-					if (child && child->GetParent() == root)
-					{
-						stack.push({ child, false });
-					}
+					const int row = (int)hierarchyFlat.size();
+					if (node == selected) selectedRow = row;
+					if (uid == renamingUID) renamingRow = row;
+					if (uid == pendingHierarchyClickUID) clickRow = row;
+					hierarchyFlat.push_back({ node, depth, hasChildren, open });
+					hierarchyRows.push_back(uid);
 				}
 
-				while (!stack.empty())
+				if (searching || open)
 				{
-					HierarchyStackItem item = stack.top();
-					stack.pop();
-
-					if (item.isTreePopMarker)
+					const int childDepth = searching ? 0 : depth + 1;
+					for (size_t i = children.size(); i > 0; --i)
 					{
-						ImGui::TreePop();
-						continue;
-					}
-
-					GameObject* node = item.node;
-					if (!node) continue;
-
-					const std::vector<GameObject*> children = node->GetChildren();
-					const bool hasChildren = !children.empty();
-
-					bool nodeOpen = DrawHierarchyNode(node, selected, hasChildren);
-					if (nodeOpen && hasChildren)
-					{
-						stack.push({ nullptr, true });
-						for (size_t i = children.size(); i > 0; --i)
-						{
-							GameObject* child = children[i - 1];
-							if (child && child->GetParent() == node)
-							{
-								stack.push({ child, false });
-							}
-						}
+						GameObject* child = children[i - 1];
+						if (child && (searching || child->GetParent() == node)) hierarchyStack.push_back({ child, childDepth });
 					}
 				}
+			}
+
+			// Solo se dibujan las filas visibles; las que necesitan seguir vivas (seleccionada al hacer scroll,
+			// renombrando o con clic pendiente) se fuerzan
+			ImGuiListClipper clipper;
+			clipper.Begin((int)hierarchyFlat.size());
+			if (scrollToSelectedInHierarchy && selectedRow >= 0) clipper.IncludeItemByIndex(selectedRow);
+			if (renamingRow >= 0) clipper.IncludeItemByIndex(renamingRow);
+			if (clickRow >= 0) clipper.IncludeItemByIndex(clickRow);
+			while (clipper.Step())
+			{
+				for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+				{
+					const HierarchyFlatRow& row = hierarchyFlat[i];
+					DrawHierarchyNode(row.node, selected, row.hasChildren, row.open, row.depth);
+				}
+			}
+
+			// A14: los desplegados de objetos borrados se purgan solo cuando el conjunto crece mucho
+			if (openHierarchyNodes.size() > hierarchyPruneThreshold)
+			{
+				for (auto it = openHierarchyNodes.begin(); it != openHierarchyNodes.end();)
+				{
+					if (scene->FindByUID(*it) == nullptr) it = openHierarchyNodes.erase(it);
+					else ++it;
+				}
+				hierarchyPruneThreshold = std::max<size_t>(256, openHierarchyNodes.size() * 2);
 			}
 
 			expandToSelectedInHierarchy = false;
@@ -194,11 +212,11 @@ void ModuleUI::DrawHierarchyPanel()
 			{
 				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT"))
 				{
-					GameObject* droppedNode = *(GameObject**)payload->Data;
-					if (droppedNode && scene)
+					GameObject* droppedNode = (scene && payload->DataSize == sizeof(uint64_t)) ? scene->FindByUID(*(const uint64_t*)payload->Data) : nullptr;
+					if (droppedNode)
 					{
 						undo.RecordSnapshot("Quitar padre");
-						for (GameObject* object : DraggedHierarchyObjects(droppedNode)) object->SetParent(scene->GetRoot());
+						for (GameObject* object : DraggedHierarchyObjects(droppedNode, true)) object->SetParent(scene->GetRoot());
 					}
 				}
 				if (const ImGuiPayload* modelPayload = ImGui::AcceptDragDropPayload(EditorDragDrop::ASSET_MODEL))
@@ -219,18 +237,16 @@ void ModuleUI::DrawHierarchyPanel()
 	ImGui::End();
 }
 
-bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren)
+// Dibuja una fila ya aplanada: 'isOpen' manda sobre el estado de ImGui y 'depth' pone la sangría (sin TreePush)
+bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool hasChildren, bool isOpen, int depth)
 {
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
 	if (!node) return false;
 
 	Scene* currentScene = Engine::GetInstance().scene.get();
-	hierarchyRows.push_back((uint64_t)node->GetUUID());
+	const float rowIndent = (float)depth * ImGui::GetStyle().IndentSpacing;
+	if (depth > 0) ImGui::Indent(rowIndent);
 
-	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
+	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_NoTreePushOnOpen;
 	if (currentScene && currentScene->IsSelected(node))
 	{
 		flags |= ImGuiTreeNodeFlags_Selected;
@@ -238,28 +254,21 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 
 	if (!hasChildren)
 	{
-		flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-	}
-
-	// Si el objeto seleccionado es descendiente de este nodo (hijo, nieto, etc.), desplegar automáticamente esta rama
-	if (expandToSelectedInHierarchy && selected != nullptr && hasChildren && selected->IsDescendantOf(node))
-	{
-		ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+		flags |= ImGuiTreeNodeFlags_Leaf;
 	}
 
 	// La fila se crea sin texto y el icono + nombre se pintan encima (el último item sigue siendo la fila)
 	const uint64_t uid = (uint64_t)node->GetUUID();
-	const auto pendingOpen = pendingOpenState.find(uid);
-	if (pendingOpen != pendingOpenState.end())
-	{
-		if (hasChildren) ImGui::SetNextItemOpen(pendingOpen->second, ImGuiCond_Always);
-		pendingOpenState.erase(pendingOpen);
-	}
+	if (hasChildren) ImGui::SetNextItemOpen(isOpen, ImGuiCond_Always);
 	const ImVec2 rowPos = ImGui::GetCursorScreenPos();
 	// El ID es el UID y no el puntero: deshacer recrea los objetos y así no se pliegan
 	bool nodeOpen = ImGui::TreeNodeEx((void*)(uintptr_t)uid, flags, "%s", "");
-	if (nodeOpen && hasChildren) openHierarchyNodes.insert(uid);
-	else openHierarchyNodes.erase(uid);
+	// Un clic en la flecha ya lo ha cambiado: se anota para aplanar el siguiente frame
+	if (hasChildren)
+	{
+		if (nodeOpen) openHierarchyNodes.insert(uid);
+		else openHierarchyNodes.erase(uid);
+	}
 	const bool renaming = (renamingUID == uid);
 
 	const char* icon = ICON_FA_CUBE;
@@ -327,8 +336,9 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 	// 2. Drag & Drop: Origen de arrastre
 	if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
 	{
-		ImGui::SetDragDropPayload("HIERARCHY_GAMEOBJECT", &node, sizeof(GameObject*));
-		const size_t draggedCount = DraggedHierarchyObjects(node).size();
+		// Se lleva el UID y no el puntero: si el objeto se borra o se deshace durante el arrastre no hay uso tras liberar
+		ImGui::SetDragDropPayload("HIERARCHY_GAMEOBJECT", &uid, sizeof(uint64_t));
+		const size_t draggedCount = DraggedHierarchyObjects(node, false).size();
 		if (draggedCount > 1) ImGui::Text("Mover %zu objetos", draggedCount);
 		else ImGui::Text("Mover '%s'", node->GetName().c_str());
 		ImGui::EndDragDropSource();
@@ -352,8 +362,9 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		if (dropZone != 0) dropFlags |= ImGuiDragDropFlags_AcceptNoDrawDefaultRect;
 		if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT", dropFlags))
 		{
-			GameObject* droppedNode = *(GameObject**)payload->Data;
-			const std::vector<GameObject*> moved = droppedNode ? DraggedHierarchyObjects(droppedNode) : std::vector<GameObject*>();
+			GameObject* droppedNode = (currentScene && payload->DataSize == sizeof(uint64_t)) ? currentScene->FindByUID(*(const uint64_t*)payload->Data) : nullptr;
+			// Solo se ordena al soltar; mientras se arrastra basta con saber cuáles y cuántos son
+			const std::vector<GameObject*> moved = droppedNode ? DraggedHierarchyObjects(droppedNode, payload->IsDelivery()) : std::vector<GameObject*>();
 			bool validDrop = !moved.empty();
 			for (const GameObject* object : moved) validDrop = validDrop && object != node && !node->IsDescendantOf(object);
 
@@ -410,10 +421,11 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		}
 		if (const ImGuiPayload* compPayload = ImGui::AcceptDragDropPayload("INSPECTOR_COMPONENT"))
 		{
-			const ComponentDragPayload* data = static_cast<const ComponentDragPayload*>(compPayload->Data);
-			if (data && data->sourceObject)
+			const ComponentDragPayload* data = (compPayload->DataSize == sizeof(ComponentDragPayload)) ? static_cast<const ComponentDragPayload*>(compPayload->Data) : nullptr;
+			GameObject* sourceObject = (data && currentScene) ? currentScene->FindByUID(data->sourceUID) : nullptr;
+			if (sourceObject)
 			{
-				const Component* srcComp = data->sourceObject->GetComponentByType(data->type);
+				const Component* srcComp = sourceObject->GetComponentByType(data->type);
 				if (srcComp)
 				{
 					undo.RecordSnapshot("Copiar componente");
@@ -529,15 +541,12 @@ bool ModuleUI::DrawHierarchyNode(GameObject* node, GameObject* selected, bool ha
 		ImGui::Dummy(ImVec2(0.0f, 0.0f));
 	}
 
+	if (depth > 0) ImGui::Unindent(rowIndent);
 	return nodeOpen;
 }
 
 void ModuleUI::HierarchyRowClicked(GameObject* node)
 {
-	#ifdef _DEBUG
-	#include <tracy/Tracy.hpp>
-	#endif
-
 	Scene* scene = Engine::GetInstance().scene.get();
 	if (!scene || !node) return;
 
@@ -569,10 +578,6 @@ void ModuleUI::HierarchyRowClicked(GameObject* node)
 
 void ModuleUI::DrawCreateMenuItems(GameObject* parent)
 {
-	#ifdef _DEBUG
-	#include <tracy/Tracy.hpp>
-	#endif
-
 	Scene* scene = Engine::GetInstance().scene.get();
 	if (scene == nullptr) return;
 
@@ -614,18 +619,36 @@ void ModuleUI::BeginRename(GameObject* object)
 
 // Lo que se arrastra en la Hierarchy: toda la selección (sin los que ya van dentro de otro seleccionado) si la fila
 // arrastrada está seleccionada; si no, solo esa fila. En el orden en que se ven las filas
-std::vector<GameObject*> ModuleUI::DraggedHierarchyObjects(GameObject* dropped) const
+std::vector<GameObject*> ModuleUI::DraggedHierarchyObjects(GameObject* dropped, bool sortRows) const
 {
 	Scene* scene = Engine::GetInstance().scene.get();
 	if (scene == nullptr || dropped == nullptr || !scene->IsSelected(dropped) || scene->GetSelection().size() < 2) return { dropped };
 
-	std::vector<GameObject*> objects = scene->GetTopLevelSelection();
-	auto rowOf = [this](const GameObject* object)
+	if (!sortRows) return scene->GetTopLevelSelection();
+
+	// UID -> fila, una vez por frame (previousHierarchyRows no cambia mientras se dibuja el panel)
+	const int frame = ImGui::GetFrameCount();
+	if (hierarchyRowIndexFrame != frame)
 	{
-		const auto it = std::find(previousHierarchyRows.begin(), previousHierarchyRows.end(), (uint64_t)object->GetUUID());
-		return (size_t)(it - previousHierarchyRows.begin());
-	};
-	std::stable_sort(objects.begin(), objects.end(), [&](const GameObject* a, const GameObject* b) { return rowOf(a) < rowOf(b); });
+		hierarchyRowIndex.clear();
+		hierarchyRowIndex.reserve(previousHierarchyRows.size());
+		for (size_t i = 0; i < previousHierarchyRows.size(); ++i) hierarchyRowIndex.emplace(previousHierarchyRows[i], i);
+		hierarchyRowIndexFrame = frame;
+	}
+
+	const std::vector<GameObject*> topLevel = scene->GetTopLevelSelection();
+	std::vector<std::pair<size_t, GameObject*>> keyed;
+	keyed.reserve(topLevel.size());
+	for (GameObject* object : topLevel)
+	{
+		const auto it = hierarchyRowIndex.find((uint64_t)object->GetUUID());
+		keyed.emplace_back(it != hierarchyRowIndex.end() ? it->second : previousHierarchyRows.size(), object);
+	}
+	std::stable_sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+
+	std::vector<GameObject*> objects;
+	objects.reserve(keyed.size());
+	for (const auto& entry : keyed) objects.push_back(entry.second);
 	return objects;
 }
 

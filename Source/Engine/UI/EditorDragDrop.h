@@ -14,7 +14,7 @@ namespace EditorDragDrop
 {
 	struct ComponentDragPayload
 	{
-		GameObject* sourceObject = nullptr;
+		uint64_t sourceUID = 0; // UID y no puntero: el objeto puede borrarse durante el arrastre
 		ComponentType type = COMPONENT_TRANSFORM;
 	};
 

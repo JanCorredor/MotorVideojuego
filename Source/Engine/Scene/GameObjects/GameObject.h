@@ -81,6 +81,9 @@ public:
 	int GetSiblingIndex() const;
 	void SetSiblingIndex(int index);
 	void RemoveChild(GameObject* child);
+	// Solo para borrar: suelta de una pasada los hijos que estén en 'sortedChildren' (ordenado por puntero), sin
+	// conservar su transform de mundo. RemoveChild uno a uno recorre todos los hermanos cada vez
+	void RemoveChildren(const std::vector<GameObject*>& sortedChildren);
 
 	bool IsDescendantOf(const GameObject* ancestor) const;
 

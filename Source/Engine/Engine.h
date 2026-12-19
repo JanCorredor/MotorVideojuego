@@ -45,6 +45,8 @@ struct PerformanceData
 	// Memoria RAM del proceso
 	size_t processMemoryMB = 0;
 	size_t processPeakMemoryMB = 0;
+	// Memoria privada (comprometida): a diferencia del working set, no baja si Windows saca páginas a disco
+	size_t processPrivateMemoryMB = 0;
 };
 
 struct HardwareMetrics

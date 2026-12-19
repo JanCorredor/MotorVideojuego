@@ -140,6 +140,11 @@ private:
 	unsigned int depthDebugVAO = 0, depthDebugVBO = 0;
 	unsigned int linearDepthTexture = 0;
 
+	struct DepthDebugUniforms
+	{
+		int nearPlane = -1, farPlane = -1, depthMap = -1;
+	} du;
+
 	struct SceneUniforms
 	{
 		int model = -1, view = -1, projection = -1;
@@ -186,7 +191,7 @@ private:
 
 	void AddGizmoLine(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color);
 	void AddGizmoBox(const std::array<glm::vec3, 8>& corners, const glm::vec3& color);
-	void DrawSceneGizmos(const glm::mat4& viewProjection);
+	void DrawSceneGizmos(const glm::mat4& viewProjection, const std::vector<GameObject*>& topLevelSelection);
 	void FlushGizmoLines(const glm::mat4& viewProjection);
 	float GetGameAspectRatio() const; // el de la vista Game (o el de Scene si aún no tiene tamaño)
 
@@ -196,6 +201,12 @@ private:
 	size_t debugVBOCapacityBytes = 0;
 	std::vector<float> debugVertexLines; // reutilizado entre frames (sin realloc)
 	std::vector<float> debugFaceLines;
+
+	// Pilas de los recorridos de normales y contorno, reutilizadas entre frames (std::stack reservaba por nodo)
+	struct NormalNode { GameObject* go; glm::mat4 parentMatrix; };
+	struct OutlineNode { GameObject* go; bool activeGroup; };
+	std::vector<NormalNode> normalStack;
+	std::vector<OutlineNode> outlineStack;
 
 	void RenderScene();
 	void RenderGame();
@@ -207,7 +218,7 @@ private:
 	void DrawObjects(const std::vector<GameObject*>& objects, const glm::vec3& cameraPosition);
 
 	void DrawSingleGameObject(GameObject* go, const glm::mat4& parentMatrix);
-	void DrawDebug(const glm::mat4& view, const glm::mat4& projection);
+	void DrawDebug(const glm::mat4& view, const glm::mat4& projection, const std::vector<GameObject*>& topLevelSelection);
 	void DrawShadedWireframe(const std::vector<GameObject*>& objects, const glm::mat4& view, const glm::mat4& projection);
 	void CollectNormals(GameObject* go, const glm::mat4& parentMatrix);
 	void AppendNormals(GameObject* go, const glm::mat4& worldMatrix);

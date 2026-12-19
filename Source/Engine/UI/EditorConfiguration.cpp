@@ -50,7 +50,7 @@ void ModuleUI::DrawConfigurationPanel()
 				ImGui::Text("Motor: Motor Videojuego 3D");
 				ImGui::BulletText("Tiempo Activo (Uptime): %.1f s", perf.uptimeSeconds);
 				ImGui::BulletText("Frames Totales: %zu", perf.totalFrames);
-				ImGui::BulletText("Consumo RAM del Proceso: %zu MB (Pico: %zu MB)", perf.processMemoryMB, perf.processPeakMemoryMB);
+				ImGui::BulletText("Consumo RAM del Proceso: %zu MB (Pico: %zu MB | Privada: %zu MB)", perf.processMemoryMB, perf.processPeakMemoryMB, perf.processPrivateMemoryMB);
 
 				ImGui::Spacing();
 				ImGui::SeparatorText("Time Management (Reloj del Editor y del Juego)");
@@ -573,6 +573,10 @@ void ModuleUI::DrawConfigurationPanel()
 				ImGui::Spacing();
 				ImGui::SeparatorText("Consumo de Memoria (RAM y VRAM)");
 				ImGui::BulletText("RAM del Proceso (Working Set): %zu MB (Pico: %zu MB)", perf.processMemoryMB, perf.processPeakMemoryMB);
+				ImGui::BulletText("RAM Privada del Proceso: %zu MB", perf.processPrivateMemoryMB);
+				ImGui::BulletText("Historial de Deshacer: %.1f MB (Tope: %.0f MB)",
+					(double)undo.GetSnapshotBytes() / (1024.0 * 1024.0), (double)UndoSystem::MAX_SNAPSHOT_BYTES / (1024.0 * 1024.0));
+				ImGui::BulletText("Última Copia de la Escena (Deshacer): %.2f ms", undo.GetLastCaptureMs());
 				if (hw.vramTotalMB > 0)
 				{
 					int vramUsed = std::max(0, hw.vramTotalMB - hw.vramAvailableMB);

@@ -189,13 +189,16 @@ void GameObject::Update(float dt)
 
     if (!active) return;
 
-    std::stack<GameObject*> stack;
-    stack.push(this);
+    // Pila reutilizada entre frames, como ForEachRenderable: sin reservas por llamada. Cada llamada solo usa lo que
+    // apila encima de 'base', así que aguanta que un componente llame algún día a Update de otro objeto
+    static std::vector<GameObject*> stack;
+    const size_t base = stack.size();
+    stack.push_back(this);
 
-    while (!stack.empty())
+    while (stack.size() > base)
     {
-        GameObject* current = stack.top();
-        stack.pop();
+        GameObject* current = stack.back();
+        stack.pop_back();
 
         if (!current || !current->IsActive()) continue;
 
@@ -214,7 +217,7 @@ void GameObject::Update(float dt)
             GameObject* child = currentChildren[i - 1];
             if (child && child->IsActive())
             {
-                stack.push(child);
+                stack.push_back(child);
             }
         }
     }
@@ -412,6 +415,24 @@ void GameObject::RemoveChild(GameObject* child)
     {
         child->SetParent(nullptr);
     }
+}
+
+void GameObject::RemoveChildren(const std::vector<GameObject*>& sortedChildren)
+{
+    if (sortedChildren.empty() || children.empty()) return;
+
+    // Los sueltos se tratan dentro del predicado: tras remove_if, la cola del vector no conserva cuáles eran
+    size_t removed = 0;
+    children.erase(std::remove_if(children.begin(), children.end(), [&](GameObject* child)
+    {
+        if (!std::binary_search(sortedChildren.begin(), sortedChildren.end(), child)) return false;
+        child->parent = nullptr;
+        child->InvalidateWorldTransform();
+        ++removed;
+        return true;
+    }), children.end());
+
+    if (removed > 0) NotifySceneModified();
 }
 
 bool GameObject::IsDescendantOf(const GameObject* ancestor) const

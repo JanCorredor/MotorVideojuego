@@ -26,7 +26,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <stack>
 
 #ifdef _DEBUG
 #include <tracy/Tracy.hpp>
@@ -349,6 +348,10 @@ bool Render::Start() {
 	scu.projection = glGetUniformLocation(singleColorShaderProgram, "projection");
 	scu.color = glGetUniformLocation(singleColorShaderProgram, "uColor");
 	scu.outlineWidth = glGetUniformLocation(singleColorShaderProgram, "outlineWidth");
+
+	du.nearPlane = glGetUniformLocation(depthDebugProgram, "nearPlane");
+	du.farPlane = glGetUniformLocation(depthDebugProgram, "farPlane");
+	du.depthMap = glGetUniformLocation(depthDebugProgram, "depthMap");
 
 	// Buffers persistentes para el dibujo de depuración
 	glGenVertexArrays(1, &debugVAO);
@@ -866,12 +869,12 @@ void Render::RenderScene()
 		float nearP = camera ? camera->nearPlane : 0.1f;
 		float farP = camera ? camera->farPlane : 100.0f;
 
-		glUniform1f(glGetUniformLocation(depthDebugProgram, "nearPlane"), nearP);
-		glUniform1f(glGetUniformLocation(depthDebugProgram, "farPlane"), farP);
+		glUniform1f(du.nearPlane, nearP);
+		glUniform1f(du.farPlane, farP);
 
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, depthTextureBuffer);
-		glUniform1i(glGetUniformLocation(depthDebugProgram, "depthMap"), 0);
+		glUniform1i(du.depthMap, 0);
 
 		glBindVertexArray(depthDebugVAO);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -895,9 +898,13 @@ void Render::RenderScene()
 	// Grid, Debug (contorno y normales) y gizmos (AABB, frustum, Octree, rayo)
 	// -------------------------------------------------------------------------
 
+	// Una sola consulta por frame: la usan el contorno y la caja de la selección
+	const bool wantTopLevel = scene && scene->HasSelection() && (settings.highlightSelection || settings.drawSelectedAABB);
+	const std::vector<GameObject*> topLevelSelection = wantTopLevel ? scene->GetTopLevelSelection() : std::vector<GameObject*>();
+
 	if (settings.showGrid) DrawInfiniteGrid(view, projection);
-	DrawDebug(view, projection);
-	DrawSceneGizmos(projection * view);
+	DrawDebug(view, projection, topLevelSelection);
+	DrawSceneGizmos(projection * view, topLevelSelection);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -939,6 +946,9 @@ bool Render::CleanUp()
 	if (lineShaderProgram != 0) { glDeleteProgram(lineShaderProgram); lineShaderProgram = 0; }
 	if (singleColorShaderProgram != 0) { glDeleteProgram(singleColorShaderProgram); singleColorShaderProgram = 0; }
 	if (gizmoProgram != 0) { glDeleteProgram(gizmoProgram); gizmoProgram = 0; }
+	if (depthDebugProgram != 0) { glDeleteProgram(depthDebugProgram); depthDebugProgram = 0; }
+	if (depthDebugVBO != 0) { glDeleteBuffers(1, &depthDebugVBO); depthDebugVBO = 0; }
+	if (depthDebugVAO != 0) { glDeleteVertexArrays(1, &depthDebugVAO); depthDebugVAO = 0; }
 
 	LOG("[Render] Recursos OpenGL liberados (FBO, RBO, textura de color, shaders, buffers de depuración y Grid)");
 	return true;
@@ -972,10 +982,7 @@ void Render::SetVSync(bool enabled)
 
 void Render::DrawSingleGameObject(GameObject* go, const glm::mat4& worldMatrix)
 {
-#ifdef _DEBUG
-	ZoneScoped;
-#endif
-
+	// Sin zona de Tracy: se llama por objeto y vista; la de DrawObjects ya la engloba
 	if (!go || !go->IsActive()) return;
 
 	MeshComponent* mesh = go->GetComponent<MeshComponent>();
@@ -1036,7 +1043,7 @@ void Render::DrawSingleGameObject(GameObject* go, const glm::mat4& worldMatrix)
 // -----------------------------------------------------------------------------
 // Dibujo de depuración
 // -----------------------------------------------------------------------------
-void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection)
+void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection, const std::vector<GameObject*>& topLevelSelection)
 {
 #ifdef _DEBUG
 	ZoneScoped;
@@ -1051,7 +1058,7 @@ void Render::DrawDebug(const glm::mat4& view, const glm::mat4& projection)
 
 	if (wantOutline)
 	{
-		DrawSelectionOutline(scene->GetTopLevelSelection(), selected, view, projection);
+		DrawSelectionOutline(topLevelSelection, selected, view, projection);
 	}
 
 	if (wantNormals)
@@ -1148,7 +1155,7 @@ float Render::GetGameAspectRatio() const
 	return (fboHeight > 0) ? (float)fboWidth / (float)fboHeight : 1.0f;
 }
 
-void Render::DrawSceneGizmos(const glm::mat4& viewProjection)
+void Render::DrawSceneGizmos(const glm::mat4& viewProjection, const std::vector<GameObject*>& topLevelSelection)
 {
 #ifdef _DEBUG
 	ZoneScoped;
@@ -1188,7 +1195,7 @@ void Render::DrawSceneGizmos(const glm::mat4& viewProjection)
 	// 3. Caja de cada seleccionado con sus hijos (amarillo)
 	if (settings.drawSelectedAABB)
 	{
-		for (const GameObject* object : scene->GetTopLevelSelection())
+		for (const GameObject* object : topLevelSelection)
 		{
 			const AABB box = object->GetHierarchyAABB();
 			if (box.IsValid()) AddGizmoBox(box.GetCorners(), glm::vec3(1.0f, 0.95f, 0.15f));
@@ -1290,19 +1297,13 @@ void Render::CollectNormals(GameObject* rootGo, const glm::mat4& rootParentMatri
 {
 	if (!rootGo || !rootGo->IsActive()) return;
 
-	struct NormalNode
-	{
-		GameObject* go;
-		glm::mat4 parentMatrix;
-	};
+	normalStack.clear();
+	normalStack.push_back({ rootGo, rootParentMatrix });
 
-	std::stack<NormalNode> stack;
-	stack.push({ rootGo, rootParentMatrix });
-
-	while (!stack.empty())
+	while (!normalStack.empty())
 	{
-		NormalNode current = stack.top();
-		stack.pop();
+		const NormalNode current = normalStack.back();
+		normalStack.pop_back();
 
 		GameObject* go = current.go;
 		if (!go || !go->IsActive()) continue;
@@ -1319,7 +1320,7 @@ void Render::CollectNormals(GameObject* rootGo, const glm::mat4& rootParentMatri
 		const std::vector<GameObject*>& children = go->GetChildren();
 		for (size_t i = children.size(); i > 0; --i)
 		{
-			stack.push({ children[i - 1], globalMatrix });
+			normalStack.push_back({ children[i - 1], globalMatrix });
 		}
 	}
 }
@@ -1374,13 +1375,12 @@ void Render::DrawSelectionOutline(const std::vector<GameObject*>& roots, const G
 #endif
 
 	// El objeto activo y sus hijos con el color del contorno; el resto de la selección, algo más claro
-	struct OutlineNode { GameObject* go; bool activeGroup; };
-	std::stack<OutlineNode> stack;
+	outlineStack.clear();
 	for (GameObject* root : roots)
 	{
-		if (root && root->IsActive()) stack.push({ root, root == active });
+		if (root && root->IsActive()) outlineStack.push_back({ root, root == active });
 	}
-	if (stack.empty()) return;
+	if (outlineStack.empty()) return;
 
 	glEnable(GL_STENCIL_TEST);
 	glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
@@ -1394,10 +1394,10 @@ void Render::DrawSelectionOutline(const std::vector<GameObject*>& roots, const G
 	glUniform1f(scu.outlineWidth, 0.007f); // Grosor constante en pantalla (ajustable)
 	const glm::vec3 otherColor = glm::mix(settings.outlineColor, glm::vec3(1.0f, 0.95f, 0.75f), 0.45f);
 
-	while (!stack.empty())
+	while (!outlineStack.empty())
 	{
-		const OutlineNode current = stack.top();
-		stack.pop();
+		const OutlineNode current = outlineStack.back();
+		outlineStack.pop_back();
 
 		GameObject* node = current.go;
 		if (!node || !node->IsActive()) continue;
@@ -1413,7 +1413,7 @@ void Render::DrawSelectionOutline(const std::vector<GameObject*>& roots, const G
 		const std::vector<GameObject*>& children = node->GetChildren();
 		for (size_t i = children.size(); i > 0; --i)
 		{
-			stack.push({ children[i - 1], current.activeGroup || children[i - 1] == active });
+			outlineStack.push_back({ children[i - 1], current.activeGroup || children[i - 1] == active });
 		}
 	}
 

@@ -16,6 +16,8 @@ class UndoSystem
 {
 public:
 	static constexpr size_t MAX_ENTRIES = 100;
+	// Además de MAX_ENTRIES: con escenas grandes, 100 copias pasan de cientos de MB. Siempre queda al menos una entrada
+	static constexpr size_t MAX_SNAPSHOT_BYTES = 64ull * 1024 * 1024;
 
 	// Copia de la escena justo ANTES de modificarla
 	void RecordSnapshot(const std::string& name);
@@ -38,6 +40,11 @@ public:
 	void Undo();
 	void Redo();
 	void Clear();
+
+	// Memoria reservada por las copias de escena de Deshacer y Rehacer (suma de capacidades)
+	size_t GetSnapshotBytes() const;
+	// ms de la última copia de la escena: es casi todo el coste de un Ctrl+D y el LOG de duplicar no lo incluye
+	double GetLastCaptureMs() const { return lastCaptureMs; }
 
 private:
 	struct TransformState
@@ -65,10 +72,14 @@ private:
 
 	static std::vector<TransformState> CaptureTransforms(const std::vector<uint64_t>& uids);
 	static void ApplyTransforms(const std::vector<TransformState>& states);
-	static Entry CaptureSnapshot(const std::string& name);
+	Entry CaptureSnapshot(const std::string& name);
 	static void RestoreSnapshot(const Entry& entry);
 	bool IsBlocked() const;
 	void Push(Entry&& entry);
+	// Tras añadir una entrada a 'grown' (undoStack o redoStack): hasta cumplir los topes quita primero lo más antiguo
+	// de Deshacer y luego lo más lejano de Rehacer, sin quitar nunca la entrada recién añadida
+	void TrimHistory(const std::vector<Entry>& grown);
+	void PlotSnapshotBytes() const;
 	void CancelPending();
 
 	std::vector<Entry> undoStack;
@@ -78,4 +89,5 @@ private:
 	Entry pendingTransform;
 	bool editPending = false;
 	Entry pendingEdit;
+	double lastCaptureMs = 0.0;
 };
