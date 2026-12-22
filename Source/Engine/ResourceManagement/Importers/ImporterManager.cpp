@@ -1,6 +1,7 @@
 #include "ImporterManager.h"
 #include "../ResourceManager.h"
 #include "../../Engine.h"
+#include "../../FileSystem/FileSystem.h"
 #include "../../Scene/Scene.h"
 #include "../../UI/ModuleUI.h"
 #include "../../Scene/GameObjects/GameObject.h"
@@ -23,15 +24,16 @@ bool ImporterManager::HandleDroppedFile(const std::string& diskPathUtf8, GameObj
 	}
 
 	// 2) Accion segun el tipo de fichero
-	if (ResourceManager::IsModelFile(assetPath))
+	switch (ResourceManager::GetResourceTypeFromExtension(FileSystem::GetExtensionLower(assetPath)))
+	{
+	case ResourceType::Model:
 	{
 		const UID modelUID = resources->GetAssetUID(assetPath);
 		GameObject* instance = (modelUID != INVALID_UID) ? scene->InstantiateModel(modelUID) : nullptr;
 		if (instance != nullptr) scene->SetSelected(instance);
 		return instance != nullptr;
 	}
-
-	if (ResourceManager::IsTextureFile(assetPath))
+	case ResourceType::Texture:
 	{
 		const UID textureUID = resources->GetAssetUID(assetPath);
 		if (textureUID == INVALID_UID) return false;
@@ -43,16 +45,14 @@ bool ImporterManager::HandleDroppedFile(const std::string& diskPathUtf8, GameObj
 		}
 		return AssignTextureToHierarchy(textureUID, selectedObject);
 	}
-
-	if (ResourceManager::IsSceneFile(assetPath))
-	{
+	case ResourceType::Scene:
 		// Se suelta durante Scene::Update: si hay cambios sin guardar se pide confirmación
 		if (ModuleUI* ui = Engine::GetInstance().ui.get()) ui->RequestLoadSceneWithGuard(assetPath);
 		else scene->RequestLoadScene(assetPath);
 		return true;
+	default:
+		return false;
 	}
-
-	return false;
 }
 
 namespace

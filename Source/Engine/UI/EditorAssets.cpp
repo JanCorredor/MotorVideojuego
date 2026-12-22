@@ -54,10 +54,13 @@ namespace
 	AssetKind GetAssetKind(const FileSystem::DirectoryEntry& entry)
 	{
 		if (entry.isDirectory) return AssetKind::Folder;
-		if (ResourceManager::IsTextureFile(entry.path)) return AssetKind::Texture;
-		if (ResourceManager::IsModelFile(entry.path)) return AssetKind::Model;
-		if (ResourceManager::IsSceneFile(entry.path)) return AssetKind::Scene;
-		return AssetKind::Other;
+		switch (ResourceManager::GetResourceTypeFromExtension(FileSystem::GetExtensionLower(entry.path)))
+		{
+		case ResourceType::Texture: return AssetKind::Texture;
+		case ResourceType::Model:   return AssetKind::Model;
+		case ResourceType::Scene:   return AssetKind::Scene;
+		default:                    return AssetKind::Other;
+		}
 	}
 
 	const char* KindIcon(AssetKind kind)
@@ -301,9 +304,10 @@ const std::vector<FileSystem::DirectoryEntry>& ModuleUI::GetAssetsSearchResults(
 	for (const std::string& file : allAssetFiles)
 	{
 		if (FileSystem::GetExtensionLower(file) == FileSystem::META_EXTENSION) continue;
-		if (assetsFavorite == 0 && !ResourceManager::IsModelFile(file)) continue;
-		if (assetsFavorite == 1 && !ResourceManager::IsTextureFile(file)) continue;
-		if (assetsFavorite == 2 && !ResourceManager::IsSceneFile(file)) continue;
+		const ResourceType type = ResourceManager::GetResourceTypeFromExtension(FileSystem::GetExtensionLower(file));
+		if (assetsFavorite == 0 && type != ResourceType::Model) continue;
+		if (assetsFavorite == 1 && type != ResourceType::Texture) continue;
+		if (assetsFavorite == 2 && type != ResourceType::Scene) continue;
 		if (!searchLower.empty() && FileSystem::ToLower(FileSystem::GetFileName(file)).find(searchLower) == std::string::npos) continue;
 		results.push_back(MakeEntry(file));
 	}
@@ -360,14 +364,14 @@ void ModuleUI::OpenAsset(const std::string& path, bool isDirectory)
 		return;
 	}
 
-	if (ResourceManager::IsModelFile(path))
+	switch (ResourceManager::GetResourceTypeFromExtension(FileSystem::GetExtensionLower(path)))
 	{
+	case ResourceType::Model:
 		// Doble clic en un modelo: se instancia en la escena
 		undo.RecordSnapshot("Instanciar modelo");
 		if (GameObject* instance = scene->InstantiateModel(resources->GetAssetUID(path))) scene->Select(instance);
-	}
-	else if (ResourceManager::IsTextureFile(path))
-	{
+		break;
+	case ResourceType::Texture:
 		// Doble clic en una textura: se aplica al GameObject activo y a sus hijos
 		if (GameObject* selected = scene->GetSelected())
 		{
@@ -378,10 +382,12 @@ void ModuleUI::OpenAsset(const std::string& path, bool isDirectory)
 		{
 			LOG_WARNING("[Assets] Selecciona un GameObject para aplicarle la textura");
 		}
-	}
-	else if (ResourceManager::IsSceneFile(path))
-	{
+		break;
+	case ResourceType::Scene:
 		RequestLoadSceneWithGuard(path);
+		break;
+	default:
+		break;
 	}
 }
 
@@ -1241,8 +1247,10 @@ void ModuleUI::DrawAssetInspector()
 		ImGui::EndDisabled();
 	};
 
+	switch (ResourceManager::GetResourceTypeFromExtension(FileSystem::GetExtensionLower(path)))
+	{
 	// ------------------------------ TEXTURAS ------------------------------------------
-	if (ResourceManager::IsTextureFile(path))
+	case ResourceType::Texture:
 	{
 		ImGui::SeparatorText("Opciones de Importado (Textura)");
 		static const char* minFilters[] = {
@@ -1304,9 +1312,10 @@ void ModuleUI::DrawAssetInspector()
 		if (ImGui::Button("Apply to Selected GameObject", ImVec2(-FLT_MIN, 0))) OpenAsset(path, false);
 		ImGui::EndDisabled();
 		if (ImGui::Button("Reimport", ImVec2(-FLT_MIN, 0))) QueueAssetOperation(AssetOperation::Reimport, path);
+		break;
 	}
 	// ------------------------------ MODELOS -------------------------------------------
-	else if (ResourceManager::IsModelFile(path))
+	case ResourceType::Model:
 	{
 		ImGui::SeparatorText("Opciones de Importado (Modelo)");
 		ImGui::DragFloat("Escala Global", &editingModelSettings.globalScale, 0.01f, 0.001f, 100.0f, "%.3f");
@@ -1350,16 +1359,16 @@ void ModuleUI::DrawAssetInspector()
 			ImGui::TextColored(EditorPalette::LEVEL_ERROR, "This model could not be imported (see the Console).");
 		}
 		if (ImGui::Button("Reimport", ImVec2(-FLT_MIN, 0))) QueueAssetOperation(AssetOperation::Reimport, path);
+		break;
 	}
 	// ------------------------------ ESCENAS -------------------------------------------
-	else if (ResourceManager::IsSceneFile(path))
-	{
+	case ResourceType::Scene:
 		ImGui::TextDisabled("Engine scene (.scene, JSON)");
 		if (scene && ImGui::Button("Open Scene", ImVec2(-FLT_MIN, 0))) RequestLoadSceneWithGuard(path);
-	}
-	else
-	{
+		break;
+	default:
 		ImGui::TextDisabled("File type not supported by the engine.");
+		break;
 	}
 
 	ImGui::Spacing();

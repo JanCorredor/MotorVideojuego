@@ -38,10 +38,8 @@ public:
 	bool CleanUp() override;
 
 	// ------------------------------- ASSETS -------------------------------------------
-	static bool IsTextureFile(const std::string& path);
-	static bool IsModelFile(const std::string& path);
-	static bool IsSceneFile(const std::string& path);
-	static bool IsImportable(const std::string& path) { return IsTextureFile(path) || IsModelFile(path); }
+	static ResourceType GetResourceTypeFromExtension(const std::string& extension);
+	static bool IsImportable(const std::string& path);
 
 	// Revisa la carpeta Assets entera (importa lo nuevo / modificado, limpia lo borrado)
 	void RefreshAssets();
@@ -133,7 +131,6 @@ private:
 	// Crea / actualiza los objetos Resource de un asset ya importado
 	void RegisterAsset(const std::string& assetPath, const MetaFile& meta, bool reimported);
 	Resource* CreateOrGetResource(UID uid, ResourceType type);
-	void ReloadIfLoaded(Resource& resource);
 
 	// Quita recursos de memoria y del mapa (antes avisa a la escena para que suelte las referencias)
 	void RemoveResources(const std::vector<UID>& uids, bool deleteLibraryFiles);

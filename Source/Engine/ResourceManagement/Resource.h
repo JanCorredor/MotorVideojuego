@@ -12,7 +12,8 @@ enum class ResourceType
 	Unknown = 0,
 	Texture,
 	Mesh,
-	Model
+	Model,
+	Scene
 };
 
 const char* ResourceTypeToString(ResourceType type);
@@ -24,8 +25,8 @@ UID GenerateUID();
 // Ruta en Library del fichero propio de un recurso. Ej: (Mesh, 123) -> "Library/Meshes/123.mesh"
 std::string GetLibraryPathFor(ResourceType type, UID uid);
 
-// Base de todo lo que se carga desde Library (texturas, mallas, modelos). Lleva un conteo de
-// referencias: se carga al pasar de 0 a 1 y se descarga al volver a 0. Solo lo toca el ResourceManager
+// Base de todo lo que se carga desde Library (texturas, mallas, modelos). Lleva su propio conteo
+// de referencias: se carga al pedirse (Request) y queda listo para descargarse al volver a 0 (Unrequest).
 class Resource
 {
 	friend class ResourceManager;
@@ -47,8 +48,16 @@ public:
 	const std::string& GetLibraryPath() const { return libraryPath; } // fichero propio en Library/
 
 	unsigned int GetReferenceCount() const { return referenceCount; }
+	bool HasReferences() const { return referenceCount > 0; }
 	bool IsLoaded() const { return loaded; }
 	bool IsBuiltIn() const { return builtIn; } // recursos internos del motor (Cube, Sphere...)
+
+	// Control de referencias y ciclo de carga gestionados por el propio recurso
+	void Request();
+	bool Unrequest();      // devuelve true si referenceCount ha llegado a 0
+	bool UnloadIfUnused(); // descarga solo si referenceCount == 0; devuelve true si se descargo
+	bool ForceUnload();    // descarga incondicionalmente (p.ej. CleanUp); devuelve true si se descargo
+	void Reload();         // si estaba cargado, descarga y vuelve a cargar
 
 	// Memoria aproximada que ocupa el recurso cargado (para mostrarla en el editor)
 	virtual size_t GetMemoryUsage() const { return 0; }
@@ -64,7 +73,9 @@ protected:
 	std::string assetPath;
 	std::string libraryPath;
 
+	bool builtIn = false;
+
+private:
 	unsigned int referenceCount = 0;
 	bool loaded = false;
-	bool builtIn = false;
 };

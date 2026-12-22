@@ -69,17 +69,15 @@ bool ResourceManager::PreUpdate()
 			if (it == resources.end()) continue;
 
 			Resource& resource = *it->second;
-			if (resource.referenceCount > 0) continue; // alguien lo volvio a pedir
+			if (resource.HasReferences()) continue; // alguien lo volvio a pedir
 
-			if (resource.loaded)
+			if (resource.UnloadIfUnused())
 			{
-				resource.UnloadFromMemory();
-				resource.loaded = false;
 				++unloaded;
 			}
 
 			// Recurso "huerfano" (su asset se borro mientras alguien lo usaba): ya se puede eliminar
-			if (resource.assetPath.empty() && !resource.builtIn)
+			if (resource.GetAssetPath().empty() && !resource.IsBuiltIn())
 			{
 				resources.erase(it);
 			}
@@ -99,11 +97,8 @@ bool ResourceManager::CleanUp()
 	size_t unloaded = 0;
 	for (auto& entry : resources)
 	{
-		Resource& resource = *entry.second;
-		if (resource.loaded)
+		if (entry.second->ForceUnload())
 		{
-			resource.UnloadFromMemory();
-			resource.loaded = false;
 			++unloaded;
 		}
 	}
@@ -142,19 +137,38 @@ void ResourceManager::RegisterBuiltInMeshes()
 // =====================================================================================
 // TIPOS DE FICHERO
 // =====================================================================================
-bool ResourceManager::IsTextureFile(const std::string& path)
+ResourceType ResourceManager::GetResourceTypeFromExtension(const std::string& extension)
 {
-	return TextureImporter::IsSupportedExtension(FileSystem::GetExtensionLower(path));
+	static const std::unordered_map<std::string, ResourceType> extensionMap = {
+		// Texturas
+		{ ".png",  ResourceType::Texture },
+		{ ".jpg",  ResourceType::Texture },
+		{ ".jpeg", ResourceType::Texture },
+		{ ".dds",  ResourceType::Texture },
+		{ ".tga",  ResourceType::Texture },
+		{ ".bmp",  ResourceType::Texture },
+		// Modelos
+		{ ".fbx",  ResourceType::Model },
+		{ ".obj",  ResourceType::Model },
+		{ ".dae",  ResourceType::Model },
+		{ ".3ds",  ResourceType::Model },
+		{ ".gltf", ResourceType::Model },
+		{ ".glb",  ResourceType::Model },
+		// Escenas
+		{ FileSystem::SCENE_EXTENSION, ResourceType::Scene }
+	};
+
+	std::string ext = FileSystem::ToLower(extension);
+	if (!ext.empty() && ext[0] != '.') ext.insert(ext.begin(), '.');
+
+	const auto it = extensionMap.find(ext);
+	return (it != extensionMap.end()) ? it->second : ResourceType::Unknown;
 }
 
-bool ResourceManager::IsModelFile(const std::string& path)
+bool ResourceManager::IsImportable(const std::string& path)
 {
-	return ModelImporter::IsSupportedExtension(FileSystem::GetExtensionLower(path));
-}
-
-bool ResourceManager::IsSceneFile(const std::string& path)
-{
-	return FileSystem::GetExtensionLower(path) == FileSystem::SCENE_EXTENSION;
+	const ResourceType type = GetResourceTypeFromExtension(FileSystem::GetExtensionLower(path));
+	return type == ResourceType::Texture || type == ResourceType::Model;
 }
 
 // =====================================================================================
@@ -168,11 +182,11 @@ void ResourceManager::RefreshAssets()
 	// 1) Primero las texturas (los modelos las referencian) y despues los modelos
 	for (const std::string& file : files)
 	{
-		if (IsTextureFile(file)) ImportAsset(file);
+		if (GetResourceTypeFromExtension(FileSystem::GetExtensionLower(file)) == ResourceType::Texture) ImportAsset(file);
 	}
 	for (const std::string& file : files)
 	{
-		if (IsModelFile(file)) ImportAsset(file);
+		if (GetResourceTypeFromExtension(FileSystem::GetExtensionLower(file)) == ResourceType::Model) ImportAsset(file);
 	}
 
 	// 2) Ficheros .meta cuyo asset ya no existe (se borro desde fuera del motor)
@@ -218,10 +232,8 @@ UID ResourceManager::ImportAsset(const std::string& path, bool force)
 {
 	const std::string assetPath = FileSystem::Normalize(path);
 
-	ResourceType type = ResourceType::Unknown;
-	if (IsTextureFile(assetPath)) type = ResourceType::Texture;
-	else if (IsModelFile(assetPath)) type = ResourceType::Model;
-	if (type == ResourceType::Unknown) return INVALID_UID;
+	const ResourceType type = GetResourceTypeFromExtension(FileSystem::GetExtensionLower(assetPath));
+	if (type != ResourceType::Texture && type != ResourceType::Model) return INVALID_UID;
 
 	if (!FileSystem::Exists(assetPath))
 	{
@@ -275,15 +287,18 @@ UID ResourceManager::ImportAsset(const std::string& path, bool force)
 	// 3) Importacion: del formato original a nuestro formato en Library
 	importsInProgress.insert(assetPath);
 	bool imported = false;
-	if (type == ResourceType::Texture)
+	switch (type)
 	{
+	case ResourceType::Texture:
 		imported = TextureImporter::Import(assetPath, meta.textureSettings, GetLibraryPathFor(ResourceType::Texture, meta.uid));
-	}
-	else
-	{
+		break;
+	case ResourceType::Model:
 		imported = ModelImporter::Import(assetPath, meta.modelSettings, GetLibraryPathFor(ResourceType::Model, meta.uid), meta.meshes,
 			[this, &assetPath](const std::string& texturePath) { return ResolveModelTexture(assetPath, texturePath); },
 			[this, &assetPath](const std::string& fileName, const void* data, size_t size) { return ImportEmbeddedTexture(assetPath, fileName, data, size); });
+		break;
+	default:
+		break;
 	}
 	importsInProgress.erase(assetPath);
 
@@ -351,7 +366,7 @@ void ResourceManager::RegisterAsset(const std::string& assetPath, const MetaFile
 		mainResource->name = FileSystem::GetFileName(assetPath);
 		mainResource->assetPath = assetPath;
 		mainResource->libraryPath = GetLibraryPathFor(meta.type, meta.uid);
-		if (reimported) ReloadIfLoaded(*mainResource);
+		if (reimported) mainResource->Reload();
 	}
 
 	for (const ModelImporter::MeshEntry& mesh : meta.meshes)
@@ -361,7 +376,7 @@ void ResourceManager::RegisterAsset(const std::string& assetPath, const MetaFile
 		resource->name = mesh.name;
 		resource->assetPath = assetPath;
 		resource->libraryPath = GetLibraryPathFor(ResourceType::Mesh, mesh.uid);
-		if (reimported) ReloadIfLoaded(*resource);
+		if (reimported) resource->Reload();
 		record.subResources.push_back(mesh.uid);
 	}
 
@@ -399,17 +414,10 @@ Resource* ResourceManager::CreateOrGetResource(UID uid, ResourceType type)
 	return raw;
 }
 
-void ResourceManager::ReloadIfLoaded(Resource& resource)
-{
-	if (!resource.loaded) return;
-	resource.UnloadFromMemory();
-	resource.loaded = resource.LoadInMemory();
-	LOG("[Resources] Recurso '%s' recargado tras reimportar (%u referencias)", resource.name.c_str(), resource.referenceCount);
-}
-
 std::string ResourceManager::ImportExternalFile(const std::string& diskPathUtf8, const std::string& destinationFolder)
 {
-	if (!IsImportable(diskPathUtf8) && !IsSceneFile(diskPathUtf8))
+	const ResourceType fileType = GetResourceTypeFromExtension(FileSystem::GetExtensionLower(diskPathUtf8));
+	if (fileType == ResourceType::Unknown)
 	{
 		LOG_WARNING("[Resources] Formato no soportado: '%s'", diskPathUtf8.c_str());
 		return std::string();
@@ -425,8 +433,20 @@ std::string ResourceManager::ImportExternalFile(const std::string& diskPathUtf8,
 
 	// Carpeta destino: la elegida; si no hay ninguna, cada tipo a la suya (Scenes, Models, Textures)
 	std::string folder = destinationFolder;
-	if (IsSceneFile(diskPathUtf8)) folder = FileSystem::SCENES_DIR;
-	else if (folder.empty() || folder == FileSystem::ASSETS_DIR) folder = IsModelFile(diskPathUtf8) ? FileSystem::MODELS_DIR : FileSystem::TEXTURES_DIR;
+	switch (fileType)
+	{
+	case ResourceType::Scene:
+		folder = FileSystem::SCENES_DIR;
+		break;
+	case ResourceType::Model:
+		if (folder.empty() || folder == FileSystem::ASSETS_DIR) folder = FileSystem::MODELS_DIR;
+		break;
+	case ResourceType::Texture:
+		if (folder.empty() || folder == FileSystem::ASSETS_DIR) folder = FileSystem::TEXTURES_DIR;
+		break;
+	default:
+		break;
+	}
 	if (!FileSystem::IsInsideFolder(folder, FileSystem::ASSETS_DIR) || !FileSystem::IsDirectory(folder))
 	{
 		folder = FileSystem::ASSETS_DIR;
@@ -437,7 +457,7 @@ std::string ResourceManager::ImportExternalFile(const std::string& diskPathUtf8,
 	LOG("[Resources] '%s' copiado a '%s'", diskPathUtf8.c_str(), target.c_str());
 
 	// Un modelo suele necesitar sus texturas: copiamos las que esten junto al fichero original
-	if (IsModelFile(target))
+	if (fileType == ResourceType::Model)
 	{
 		const std::string textureFolder = (folder == FileSystem::MODELS_DIR) ? std::string(FileSystem::TEXTURES_DIR) : folder;
 		for (const std::string& texture : ModelImporter::FindExternalTextureFiles(diskPathUtf8))
@@ -496,7 +516,10 @@ void ResourceManager::RebuildTextureIndex()
 	FileSystem::ListFilesRecursive(FileSystem::ASSETS_DIR, files);
 	for (const std::string& file : files)
 	{
-		if (IsTextureFile(file)) textureIndex[FileSystem::ToLower(FileSystem::GetFileName(file))].push_back(file);
+		if (GetResourceTypeFromExtension(FileSystem::GetExtensionLower(file)) == ResourceType::Texture)
+		{
+			textureIndex[FileSystem::ToLower(FileSystem::GetFileName(file))].push_back(file);
+		}
 	}
 	textureIndexDirty = false;
 }
@@ -506,7 +529,7 @@ UID ResourceManager::ImportEmbeddedTexture(const std::string& modelAssetPath, co
 	// Las texturas que vienen dentro del modelo se extraen a Assets/Textures y se importan como cualquier otra
 	(void)modelAssetPath;
 	const std::string target = FileSystem::Join(FileSystem::TEXTURES_DIR, FileSystem::GetFileName(fileName));
-	if (!IsTextureFile(target)) return INVALID_UID;
+	if (GetResourceTypeFromExtension(FileSystem::GetExtensionLower(target)) != ResourceType::Texture) return INVALID_UID;
 
 	if (!FileSystem::Exists(target))
 	{
@@ -647,20 +670,16 @@ void ResourceManager::RemoveResources(const std::vector<UID>& uids, bool deleteL
 			FileSystem::RemoveFile(resource.libraryPath);
 		}
 
-		if (resource.referenceCount > 0)
+		if (resource.HasReferences())
 		{
 			// Alguien sigue usandolo: no podemos destruir el objeto (habria punteros colgantes).
 			// Se marca como huerfano y se eliminara cuando su cuenta llegue a 0.
-			LOG_WARNING("[Resources] '%s' se ha borrado pero aun tiene %u referencias", resource.name.c_str(), resource.referenceCount);
+			LOG_WARNING("[Resources] '%s' se ha borrado pero aun tiene %u referencias", resource.GetName().c_str(), resource.GetReferenceCount());
 			resource.assetPath.clear();
 			continue;
 		}
 
-		if (resource.loaded)
-		{
-			resource.UnloadFromMemory();
-			resource.loaded = false;
-		}
+		resource.ForceUnload();
 		resources.erase(it);
 	}
 }
@@ -742,8 +761,12 @@ bool ResourceManager::ReadMeta(const std::string& assetPath, MetaFile& outMeta) 
 		const auto settings = json.find("importSettings");
 		if (settings != json.end())
 		{
-			if (outMeta.type == ResourceType::Texture) outMeta.textureSettings.Load(*settings);
-			else if (outMeta.type == ResourceType::Model) outMeta.modelSettings.Load(*settings);
+			switch (outMeta.type)
+			{
+			case ResourceType::Texture: outMeta.textureSettings.Load(*settings); break;
+			case ResourceType::Model:   outMeta.modelSettings.Load(*settings); break;
+			default: break;
+			}
 		}
 
 		const auto meshes = json.find("meshes");
@@ -776,8 +799,12 @@ bool ResourceManager::WriteMeta(const std::string& assetPath, const MetaFile& me
 	json["type"] = ResourceTypeToString(meta.type);
 
 	nlohmann::json settings = nlohmann::json::object();
-	if (meta.type == ResourceType::Texture) meta.textureSettings.Save(settings);
-	else if (meta.type == ResourceType::Model) meta.modelSettings.Save(settings);
+	switch (meta.type)
+	{
+	case ResourceType::Texture: meta.textureSettings.Save(settings); break;
+	case ResourceType::Model:   meta.modelSettings.Save(settings); break;
+	default: break;
+	}
 	json["importSettings"] = settings;
 
 	if (meta.type == ResourceType::Model)
@@ -953,17 +980,7 @@ Resource* ResourceManager::RequestResource(UID uid)
 	if (it == resources.end()) return nullptr;
 
 	Resource& resource = *it->second;
-	if (!resource.loaded)
-	{
-		resource.loaded = resource.LoadInMemory();
-		if (resource.loaded)
-		{
-			LOG("[Resources] '%s' cargado en memoria (%s)", resource.name.c_str(), resource.GetTypeName());
-		}
-	}
-
-	// Se cuenta la referencia aunque la carga fallase, para que Release() quede equilibrado
-	resource.referenceCount++;
+	resource.Request();
 	return &resource;
 }
 
@@ -975,8 +992,7 @@ void ResourceManager::ReleaseResource(UID uid)
 	if (it == resources.end()) return;
 
 	Resource& resource = *it->second;
-	if (resource.referenceCount > 0) resource.referenceCount--;
-	if (resource.referenceCount == 0) pendingUnload.push_back(uid);
+	if (resource.Unrequest()) pendingUnload.push_back(uid);
 }
 
 const Resource* ResourceManager::GetResource(UID uid) const
@@ -1009,7 +1025,7 @@ size_t ResourceManager::GetLoadedCount(ResourceType type) const
 	size_t count = 0;
 	for (const auto& entry : resources)
 	{
-		if (entry.second->type == type && entry.second->loaded) ++count;
+		if (entry.second->GetType() == type && entry.second->IsLoaded()) ++count;
 	}
 	return count;
 }
@@ -1019,7 +1035,7 @@ size_t ResourceManager::GetTotalMemoryUsage() const
 	size_t total = 0;
 	for (const auto& entry : resources)
 	{
-		if (entry.second->loaded) total += entry.second->GetMemoryUsage();
+		if (entry.second->IsLoaded()) total += entry.second->GetMemoryUsage();
 	}
 	return total;
 }
