@@ -29,9 +29,6 @@ public:
 	// Recibe una textura que venia DENTRO del modelo (bytes de un png/jpg/tga) y devuelve su UID
 	using EmbeddedTextureHandler = std::function<UID(const std::string& fileName, const void* data, size_t size)>;
 
-	// .fbx .obj .dae .3ds .gltf .glb
-	static bool IsSupportedExtension(const std::string& extension);
-
 	// 'inOutMeshes' entra con las mallas que ya conocia el .meta y sale con la lista actualizada
 	static bool Import(const std::string& assetPath, const ModelImportSettings& settings, const std::string& modelLibraryPath,
 		std::vector<MeshEntry>& inOutMeshes, const TextureResolver& resolveTexture, const EmbeddedTextureHandler& handleEmbeddedTexture);

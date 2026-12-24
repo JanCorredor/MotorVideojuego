@@ -52,13 +52,6 @@ public:
 	bool IsLoaded() const { return loaded; }
 	bool IsBuiltIn() const { return builtIn; } // recursos internos del motor (Cube, Sphere...)
 
-	// Control de referencias y ciclo de carga gestionados por el propio recurso
-	void Request();
-	bool Unrequest();      // devuelve true si referenceCount ha llegado a 0
-	bool UnloadIfUnused(); // descarga solo si referenceCount == 0; devuelve true si se descargo
-	bool ForceUnload();    // descarga incondicionalmente (p.ej. CleanUp); devuelve true si se descargo
-	void Reload();         // si estaba cargado, descarga y vuelve a cargar
-
 	// Memoria aproximada que ocupa el recurso cargado (para mostrarla en el editor)
 	virtual size_t GetMemoryUsage() const { return 0; }
 
@@ -76,6 +69,14 @@ protected:
 	bool builtIn = false;
 
 private:
+	// Control de referencias y ciclo de carga del propio recurso. Solo los llama el ResourceManager,
+	// que apunta lo que hay que descargar; el resto del motor usa RequestResource / ReleaseResource
+	void Request();
+	bool Unrequest();      // devuelve true si referenceCount ha llegado a 0
+	bool UnloadIfUnused(); // descarga solo si referenceCount == 0; devuelve true si se descargo
+	bool ForceUnload();    // descarga incondicionalmente (p.ej. CleanUp); devuelve true si se descargo
+	void Reload();         // si estaba cargado, descarga y vuelve a cargar
+
 	unsigned int referenceCount = 0;
 	bool loaded = false;
 };

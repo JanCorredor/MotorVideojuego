@@ -10,9 +10,6 @@
 class TextureImporter
 {
 public:
-	// .png .jpg .jpeg .tga .dds .bmp
-	static bool IsSupportedExtension(const std::string& extension);
-
 	// Asset (ruta de proyecto) -> fichero .tex en Library
 	static bool Import(const std::string& assetPath, const TextureImportSettings& settings, const std::string& libraryPath);
 

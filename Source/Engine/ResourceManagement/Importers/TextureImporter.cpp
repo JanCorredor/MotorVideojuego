@@ -68,12 +68,6 @@ namespace
 	}
 }
 
-bool TextureImporter::IsSupportedExtension(const std::string& extension)
-{
-	const std::string ext = FileSystem::ToLower(extension);
-	return ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".dds" || ext == ".tga" || ext == ".bmp";
-}
-
 bool TextureImporter::Import(const std::string& assetPath, const TextureImportSettings& settings, const std::string& libraryPath)
 {
 	// 1) Leemos el fichero original a memoria (asi no dependemos de como DevIL interpreta las rutas)

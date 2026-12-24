@@ -280,12 +280,6 @@ namespace
 	}
 }
 
-bool ModelImporter::IsSupportedExtension(const std::string& extension)
-{
-	const std::string ext = FileSystem::ToLower(extension);
-	return ext == ".fbx" || ext == ".obj" || ext == ".dae" || ext == ".3ds" || ext == ".gltf" || ext == ".glb";
-}
-
 bool ModelImporter::Import(const std::string& assetPath, const ModelImportSettings& settings, const std::string& modelLibraryPath,
 	std::vector<MeshEntry>& inOutMeshes, const TextureResolver& resolveTexture, const EmbeddedTextureHandler& handleEmbeddedTexture)
 {
